@@ -1,0 +1,22 @@
+@echo off
+rem 仙儿美术工作台：双击启动（Windows）。第一次运行会先安装依赖，之后自动打开浏览器；关掉这个窗口就停止。
+chcp 65001 >nul
+cd /d "%~dp0"
+where node >nul 2>nul
+if errorlevel 1 (
+  echo 没有找到 Node.js。请先到 https://nodejs.org/ 下载安装（选 LTS 版本），装好后再双击本文件。
+  pause
+  exit /b 1
+)
+if not exist node_modules (
+  echo 第一次运行，正在安装依赖，请稍等……
+  call npm install
+  if errorlevel 1 (
+    echo 安装依赖失败，请把上面的报错截图发给程序。
+    pause
+    exit /b 1
+  )
+)
+echo 正在启动，浏览器会自动打开。用完关掉这个窗口即可。
+call npx vite --open
+pause

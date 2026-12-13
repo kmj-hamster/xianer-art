@@ -9,7 +9,12 @@
 
 ## 运行
 
-需要 [Node.js](https://nodejs.org/) 18 或更新版本。
+需要 [Node.js](https://nodejs.org/) 18 或更新版本（选 LTS 版本安装）。
+
+**双击启动**：Windows 双击 `启动.bat`，Mac 双击 `启动.command`（第一次如果提示无法打开：右键 → 打开 → 再点“打开”）。
+第一次会先自动安装依赖，之后浏览器自动打开首页；用完关掉那个黑色窗口就停止。
+
+也可以在终端里手动运行：
 
 ```bash
 npm install
@@ -58,6 +63,7 @@ CG 是代码实时画出来的，不是图片：
 
 ## 其他目录
 
+- `设计师素材/`：头像线稿 PNG（136px 游戏尺寸、1088px 高清）、主字体、《视觉规范.md》（配色、特效参数、CG 清单）。
 - `src/shell/`：CRT 显示器壳子（`crt.css`、弧面玻璃 `crt-warp.js`、颗粒 `crt-grain.js`）、演出层样式 `film.css`、质感台 `texture-panel.js`。
 - `src/styles/tokens.css`：游戏的颜色、字号、字体定义。改色只改这里。
 - `assets/fonts/`：缝合像素字体（Fusion Pixel，OFL 授权）、VT323（OFL 授权）。
