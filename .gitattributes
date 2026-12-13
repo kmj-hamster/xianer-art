@@ -1,2 +1,3 @@
-*.bat text eol=crlf
+# 启动.bat 按原样保存（CRLF 换行）：LF 换行时 cmd 会把中文行切错；从 GitHub 下载 zip 也是原样
+*.bat -text
 *.command text eol=lf
