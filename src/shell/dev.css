@@ -1,0 +1,33 @@
+/* 质感台面板（工具界面，不属于画面）：浮在左下角，系统字体 */
+.dev-visual {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1000;
+  font: 12px/1.4 system-ui, sans-serif;
+  color: #d8c8c4;
+  user-select: none;
+}
+.dev-visual[hidden] { display: none; }
+.dev-visual button {
+  background: #1b1717;
+  color: #d8c8c4;
+  border: 1px solid #4a3a38;
+  padding: 3px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.dev-visual button:hover { border-color: #a05a50; }
+.dv-toolbar { display: flex; align-items: center; gap: 8px; }
+.dv-title { margin-bottom: 8px; font-weight: 600; }
+.dv-readout { margin: 8px 0; padding: 6px 8px; background: #0d0a0a; border: 1px solid #2e2524; user-select: text; word-break: break-all; }
+.dv-actions { display: flex; gap: 8px; }
+.dc-toggle { opacity: 0.5; }
+.dc-toggle.on, .dc-toggle:hover { opacity: 1; }
+.dev-console { display: none; bottom: 40px; width: 380px; max-height: calc(100vh - 56px); overflow-y: auto; padding: 10px 12px; background: rgba(20, 16, 16, 0.96); border: 1px solid #4a3a38; }
+.dev-console.open { display: block; }
+.dc-sec { margin: 10px 0 4px; padding-top: 6px; border-top: 1px solid #2e2524; color: #a08884; }
+.dc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.dc-row select { flex: 1; min-width: 0; background: #0d0a0a; color: inherit; border: 1px solid #4a3a38; font: inherit; padding: 2px 4px; }
+.dc-row label { display: inline-flex; align-items: center; gap: 2px; }
+.dc-note { color: #7a6460; }

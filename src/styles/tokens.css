@@ -1,0 +1,92 @@
+/* 仙儿 · 设计 token。改色只改这里。 */
+
+@font-face {
+  font-family: "Fusion Pixel";
+  src: url("../../assets/fonts/fusion-pixel-12px-proportional-zh_hans.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "VT323";
+  src: url("../../assets/fonts/VT323-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+:root {
+  /* 已确认的全局画面亮度；视觉调试中的整体倍率以此为基准，默认 1。 */
+  --game-brightness: 1.35;
+  /* 外壳与屏幕 */
+  --room: #050303;
+  --bezel: #161212;
+  --bezel-edge: #0e0b0b;
+  --screen: #0c0404;
+
+  /* 红磷光 */
+  --red: #ff4a3d;
+  --red-hot: #ff7466;
+  --red-dim: #8c2a22;
+  --red-low: #5e1c16;
+  --red-faint: #3a100c;
+  --red-ghost: #1e0806;
+
+  /* 正文：长文本可读性优先。深底亮字不宜过亮：压到约 9.5:1（仍高于 AAA 的 7:1），色相偏暖黄、少蓝 */
+  --body: #cfae96;
+  /* 正文的偏暗一档（同色相）：旁白、备注 */
+  --body-dim: #9b8270;
+  --narr: var(--body-dim);
+  /* 长文本阅读面（录音框、提示框）的底色：比屏幕底色略亮，缓和明暗反差 */
+  --paper: #140807;
+
+  /* 唯一暖色，只表示“信息”：已还原地点的窗灯、“？”、线索数与全清对勾、未读录音 */
+  --lamp: #e0a24a;
+  /* 压暗遮罩：弹层背后、首次阅读时录音框以外、地图未开放地块、Esc 菜单共用 */
+  --dim-cover: rgba(5, 2, 2, 0.7);
+  /* 硬边投影的点阵色（见 ui.css 的 .dialog::after） */
+  --shadow-dot: #6a2019;
+  /* 弹层背后、首次阅读时录音框以外、Esc 菜单的暗幕（2026-12-02）：老式单色机没有半透明，靠点阵压暗——
+     2px 一格的棋盘，一半格子是实心底色，另一半透出底下（再薄薄压一层 0.45 的暗），平均下来和原来 0.7 的压暗差不多。
+     静止不动；地图上未开放地块的遮罩是 SVG 填色，仍用 --dim-cover */
+  --dim-cover-bg: repeating-conic-gradient(var(--screen) 0 25%, transparent 0 50%) 0 0 / 4px 4px, rgba(5, 2, 2, 0.45);
+  /* 地图上已确认的人物球与“？”：深红实心、近白数字（约 10:1） */
+  --ball-fill: #7a211a;
+  --ball-text: #fff3ea;
+
+  /* 选中文字：暗琥珀底、浅黄字（不用浏览器默认的蓝） */
+  --select: #4a2e10;
+  --select-fg: #f2c27a;
+
+
+  /* 字体 */
+  --font-zh: "Fusion Pixel", "VT323", monospace;
+  --font-num: "VT323", "Fusion Pixel", monospace;
+
+  --fs-small: 18px;
+  --fs-body: 24px;
+  --fs-title: 36px;
+  --fs-num: 30px;
+
+  /* 发光 */
+  /* 文字发光只留 2px 近光（2026-11-24 去掉 10px 的大光晕：整屏质感改由抬黑位、颗粒、扫描线给） */
+  --glow: 0 0 2px currentColor;
+  --glow-soft: 0 0 1px currentColor;
+}
+
+/* 手机横屏（紧凑模式，见 src/ui/viewport.js）：整屏只缩到 0.4 倍上下，字号放大一档才读得清 */
+:root[data-compact] {
+  --fs-small: 24px;
+  --fs-body: 32px;
+  --fs-title: 44px;
+  --fs-num: 36px;
+}
+
+/* 沙盘、案情报告、疑点记录三个界面（.ui、.page）共用五级红，暗部比片头片尾提亮：
+   底 --red-ghost（悬停、选中底色）、暗线 --red-faint（未开放的框、占位字）、常规线 --red-dim（边框、次要字）、
+   高亮 --red（当前时间码、选中、聚焦）、强调 --red-hot（关键字、对勾）。--red-low 并入暗线 */
+.ui,
+.page {
+  --red-ghost: #2a0c09;
+  --red-faint: #6a2019;
+  --red-low: var(--red-faint);
+  --red-dim: #c04236;
+}
+

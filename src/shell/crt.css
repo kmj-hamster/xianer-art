@@ -1,0 +1,134 @@
+/* CRT 显示器壳子：和游戏（xianer-html 的 src/styles/crt.css）同一套。
+   屏幕 1712×963，在 1760×1030 的设计尺寸里居中，由 shell.js 整体缩放到窗口；屏幕外是黑条。
+   屏幕里从下到上：.screen-content（页面内容）→ 抬黑位 → 动态颗粒 → 扫描线 → 暗角 → 反光 → 刷新光带。整块屏幕再过一道弧面玻璃滤镜。 */
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  font-family: var(--font-zh);
+  color: var(--red);
+  -webkit-font-smoothing: none;
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1760px;
+  height: 1030px;
+  transform-origin: center;
+  transform: translate(-50%, -50%) scale(var(--fit, 1));
+}
+
+.screen {
+  position: absolute;
+  left: 24px;
+  top: calc((1030px - 963px) / 2);
+  width: 1712px;
+  height: 963px;
+  background: var(--screen);
+  overflow: hidden;
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.85);
+}
+
+/* 页面内容；整体亮度 1.35（游戏定下的全局亮度），偶尔轻微闪一下 */
+.screen-content {
+  position: absolute;
+  inset: 0;
+  filter: brightness(calc(var(--game-brightness) * var(--visual-brightness, 1)));
+  animation: flicker 6s steps(1) infinite;
+}
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  47% { opacity: 0.97; }
+  48% { opacity: 1; }
+  83% { opacity: 0.985; }
+  84% { opacity: 1; }
+}
+
+.crt-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 抬黑位：screen 混合一层带红的炭灰，纯黑变成老显像管压不下去的暗灰，亮处几乎不变 */
+.crt-lift {
+  z-index: 47;
+  background: rgb(10, 6, 5);
+  mix-blend-mode: screen;
+}
+
+/* 动态颗粒：噪点图（crt-grain.js 生成）每帧跳到一个随机位置 */
+.crt-grain {
+  z-index: 49;
+  overflow: hidden;
+  opacity: 0.1;
+  mix-blend-mode: screen;
+}
+.crt-grain > i {
+  position: absolute;
+  inset: -260px;
+  background-size: 512px;
+  image-rendering: pixelated;
+  animation: crt-grain 0.67s infinite;
+}
+@keyframes crt-grain {
+  0% { transform: translate(0, 0); animation-timing-function: steps(1, end); }
+  12.5% { transform: translate(-97px, -41px); animation-timing-function: steps(1, end); }
+  25% { transform: translate(-31px, -173px); animation-timing-function: steps(1, end); }
+  37.5% { transform: translate(-211px, -88px); animation-timing-function: steps(1, end); }
+  50% { transform: translate(-142px, -5px); animation-timing-function: steps(1, end); }
+  62.5% { transform: translate(-59px, -229px); animation-timing-function: steps(1, end); }
+  75% { transform: translate(-187px, -150px); animation-timing-function: steps(1, end); }
+  87.5% { transform: translate(-12px, -117px); animation-timing-function: steps(1, end); }
+}
+
+/* 柔边扫描线：每 4 像素一道，中间最暗、两边渐淡 */
+.scanlines {
+  z-index: 50;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.2) 50%, rgba(0, 0, 0, 0) 100%);
+  background-size: 100% 4px;
+}
+
+.vignette {
+  z-index: 51;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.glare {
+  z-index: 52;
+  background: radial-gradient(circle at 28% 22%, rgba(255, 220, 210, 0.045), transparent 42%);
+  mix-blend-mode: screen;
+}
+
+.refresh {
+  z-index: 53;
+  height: 140px;
+  inset: auto 0 auto 0;
+  background: linear-gradient(to bottom, transparent, rgba(255, 74, 61, 0.05), transparent);
+  animation: refresh 12.86s linear infinite;
+}
+@keyframes refresh {
+  from { transform: translateY(-160px); }
+  to { transform: translateY(1100px); }
+}
+
+/* 演出画面（CG）不叠扫描线、抬黑位、动态颗粒（画面自带抖动颗粒），也不走刷新光带；暗角可由场景褪掉 */
+.screen:has(> .film.on.scene) :is(.scanlines, .crt-lift, .crt-grain, .refresh) { display: none; }
+.screen:has(> .film.on.scene) .vignette { opacity: var(--film-vignette, 1); }
+
+/* 弧面玻璃：整块屏幕轻微桶形弯曲（crt-warp.js 放 SVG 滤镜） */
+.screen.warp { filter: url(#crt-warp); }
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh, .screen-content, .crt-grain > i { animation: none; }
+}

@@ -1,0 +1,17 @@
+// 首页：游戏的 CRT 显示器壳子，里面是入口菜单；左下角是质感台。
+// 屏幕里的字、线都用游戏的设计 token（src/styles/tokens.css），看到的质感就是游戏里的质感。
+import { mountShell } from "./shell/shell.js";
+import "./home.css";
+
+const { content } = mountShell({ texturePanel: true });
+content.innerHTML = `
+  <div class="home">
+    <div class="home-title">仙儿</div>
+    <div class="home-sub">SOLSTICE '99</div>
+    <div class="home-rule"></div>
+    <nav class="home-menu">
+      <a href="./steam.html">&gt; Steam 宣传图</a>
+      <a href="./cg.html">&gt; CG 联播</a>
+    </nav>
+    <div class="home-note">左下角“质感台”：叠加试验中的画面效果（设置在 CG 联播页也生效）</div>
+  </div>`;

@@ -1,0 +1,15 @@
+{
+  "name": "xianer-art",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "《仙儿》美术工作台：Steam 宣传图、CG 联播、CRT 质感台",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "6.4.5"
+  }
+}

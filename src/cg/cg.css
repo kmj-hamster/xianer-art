@@ -1,0 +1,14 @@
+/* 换张时左下角的一行小字：画面名和源文件，几秒后淡掉 */
+.cg-label {
+  position: absolute;
+  left: 48px;
+  bottom: 40px;
+  z-index: 45;
+  font-size: var(--fs-small);
+  color: var(--red-dim);
+  text-shadow: 0 0 2px #000, 0 0 6px #000;
+  opacity: 0;
+  transition: opacity 0.6s steps(6);
+  pointer-events: none;
+}
+.cg-label.on { opacity: 1; }

@@ -1,0 +1,43 @@
+/* Steam 宣传图工作台：这是工具界面（系统字体），预览里的图才是游戏风格 */
+html, body { margin: 0; height: 100%; background: #0a0707; color: #d8c8c4; font: 13px/1.45 system-ui, sans-serif; }
+#app { display: grid; grid-template-columns: 330px 1fr; height: 100%; }
+
+.side { overflow-y: auto; padding: 14px 16px 30px; background: #141010; border-right: 1px solid #2e2524; }
+.side h1 { margin: 0 0 2px; font: 24px "Fusion Pixel", sans-serif; color: #ff4a3d; }
+.back { color: #a08884; text-decoration: none; }
+.back:hover { color: #ff7466; }
+.sec { margin: 16px 0 6px; padding-top: 8px; border-top: 1px solid #2e2524; color: #ff7466; font-weight: 600; }
+.pgroup { margin: 6px 0 2px; color: #7a6460; }
+
+.side button { background: #1b1717; color: #d8c8c4; border: 1px solid #4a3a38; padding: 4px 8px; font: inherit; cursor: pointer; }
+.side button:hover { border-color: #a05a50; }
+.presets button { display: flex; justify-content: space-between; width: 100%; margin: 2px 0; text-align: left; }
+.presets button span { color: #7a6460; font-variant-numeric: tabular-nums; }
+.presets button.on { background: #ff4a3d; border-color: #ff4a3d; color: #120606; }
+.presets button.on span { color: #120606; }
+
+.row { display: grid; grid-template-columns: 92px 1fr 52px; align-items: center; gap: 6px; margin: 4px 0; }
+label.row:has(input[type="checkbox"]) { display: flex; margin-top: 8px; }
+.row.sub { padding-left: 18px; grid-template-columns: 74px 1fr 52px; }
+.row input[type="range"] { width: 100%; accent-color: #c0483c; }
+.row input[type="text"], .row select { grid-column: 2 / 4; min-width: 0; background: #0d0a0a; color: inherit; border: 1px solid #4a3a38; font: inherit; padding: 3px 5px; }
+.row b { font-weight: normal; text-align: right; font-variant-numeric: tabular-nums; color: #a08884; }
+.row.forced { opacity: 0.4; }
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.view { display: flex; flex-direction: column; min-width: 0; }
+.info { display: flex; align-items: baseline; gap: 14px; padding: 12px 18px; border-bottom: 1px solid #2e2524; }
+.info b { font-size: 15px; color: #ff7466; }
+.info span:nth-child(2) { font-variant-numeric: tabular-nums; }
+.info span:nth-child(3) { flex: 1; color: #a08884; }
+.info button { background: #1b1717; color: #d8c8c4; border: 1px solid #4a3a38; padding: 4px 10px; font: inherit; cursor: pointer; }
+
+.stagebox { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stagebox.actual { overflow: auto; align-items: flex-start; justify-content: flex-start; padding: 20px; }
+/* 棋盘格垫底：透明底的图（库 Logo）看得出哪里是透明的 */
+.frame { position: relative; flex: none; background: repeating-conic-gradient(#222 0 25%, #2c2c2c 0 50%) 0 0 / 16px 16px; box-shadow: 0 0 0 1px #3a2a28; }
+.frame canvas { display: block; width: 100%; height: 100%; }
+/* 安全区参考线（不进导出图） */
+.safe { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 1px dashed #5ad1ff; pointer-events: none; }
+.safe::after { content: "安全区"; position: absolute; left: 4px; top: 2px; color: #5ad1ff; font-size: 12px; }

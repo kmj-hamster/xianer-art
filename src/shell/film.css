@@ -1,0 +1,42 @@
+/* 演出层（CG）与像素遮罩：盖在页面内容之上、CRT 特效层（z 47+）之下。和游戏（xianer-html 的 src/styles/film.css）同一套。 */
+
+.film {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: none;
+}
+.film.on { display: block; }
+/* 放着场景时整层铺屏幕底色：画面只有 1664 宽，两侧 24 的空当用底色盖住 */
+.film.on.scene { background: var(--screen); }
+
+/* 演出画面按 1664×910 作画，在屏幕（1712×963）里居中 */
+.film-out,
+.film-bloom {
+  position: absolute;
+  will-change: transform;
+  top: calc(50% - 455px);
+  left: calc(50% - 832px);
+  width: 1664px;
+  height: 910px;
+}
+
+/* 辉光：画面缩小 4 倍的副本，模糊后用滤色叠回 */
+.film-bloom {
+  filter: blur(3px);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* 淡入淡出的遮罩：按 Bayer 顺序一格一格变黑或变透明 */
+.film-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  will-change: transform;
+}
