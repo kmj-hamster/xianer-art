@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>仙儿 · 四人 CRT 胶囊图</title>
+  <style>
+    body {
+      margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:16px; color:white; background:#090607;
+      font:15px/1.6 system-ui, sans-serif;
+    }
+    main { display:grid; place-items:center }
+    canvas { max-width:100vw; max-height:calc(100vh - 88px); cursor:pointer }
+    footer { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 26px; padding:0 12px 8px }
+    footer span { white-space:nowrap }
+    kbd { font:600 14px/1.2 ui-monospace, monospace; padding:2px 5px; border:1px solid #ffffff80; border-radius:4px }
+    [aria-current] kbd { background:white; color:#160908 }
+    @media (max-width:740px) {
+      footer { font-size:13px; gap:8px 14px }
+      footer span:first-child { flex-basis:100%; text-align:center }
+      canvas { max-height:max(80px,calc(100dvh - 124px)) }
+    }
+  </style>
+</head>
+<body>
+<main aria-label="胶囊图预览"></main>
+<footer aria-label="操作方法">
+  <span>点击图片或按 <kbd>S</kbd> 导出 PNG</span>
+  <span>按数字键切换尺寸</span>
+</footer>
+<script type="module">
+import * as T from "three";
+import { APERTURE } from "./src/room/computer.js";
+import { createPost } from "./src/room/post.js";
+import { deskLook } from "./src/room/look.js";
+import { buildDesk } from "./src/room/desk.js";
+import { weatherFor } from "./src/room/night.js";
+import { makeCanvas } from "./src/film/lib.js";
+import font from "./assets/fonts/fusion-pixel-12px-proportional-zh_hans.woff2?url";
+import chen from "./设计师素材/头像/1088px/01-陈雪.png";
+import li from "./设计师素材/头像/1088px/02-李小云.png";
+import zhan from "./设计师素材/头像/1088px/00-关占山.png";
+import gang from "./设计师素材/头像/1088px/08-关山岗.png";
+
+// —— 设计稿 ——
+// 1 / 2 / 3 切尺寸。按 S 或点击画面下载当前尺寸，浏览器缩放不会改变 PNG。
+// 人物坐标按玻璃宽高的比例计算。x 表示中心，y 为原稿顶边，flip 是水平翻转。
+const cast=[
+  {src:chen, x:.166, y:.218, scale:1,    flip:false},
+  {src:li,   x:.369, y:.010, scale:1.03, flip:false},
+  {src:zhan, x:.626, y:.047, scale:.97,  flip:true},
+  {src:gang, x:.858, y:.099, scale:1.06, flip:true},
+];
+const design={
+  title:"仙儿", subtitle:"冬至悬案", titleGap:5, subtitleGap:4,
+  // 线性 RGB，允许超过 1 形成辉光。先配色，最后再经过游戏调色和抖动。
+  titleRGB:[1.14,.194,.135], subtitleRGB:[1.42,1.23,1.06], portraitRGB:[.105,.014,.01],
+  haloRadius:32, spill:.105, windowLight:.55,
+  look:{...deskLook}, // 例如在这里加 grain:.02，仅影响本页
+};
+const gate={w:44.8,h:27.6}; // 镜头取景宽高，单位 cm。玻璃开口为 40 × 22.5。
+// 标题排版的数组依次为 [中心 x, 中心 y, 宽, 高]，均相对于玻璃开口。
+const layouts={
+  header:{w:920, h:430, pixel:2, title:[.5,.438,.465,.402], subtitle:[.5,.782,.235,.105]},
+  main:  {w:1232,h:706, pixel:2, title:[.5,.438,.484,.380], subtitle:[.5,.762,.235,.097]},
+  small: {w:462, h:174, pixel:1, title:[.5,.438,.490,.425], subtitle:[.5,.782,.284,.144]},
+};
+
+// —— 画面与导出 ——
+// 屏幕内的剪影和字由 castSignal 排版，mountCast 将发光层注入显像管材质。
+// renderNight 渲染真实的 3D 场景，frameLayer 负责透明外壳和带玻璃的叠层。
+async function glyphPixels(fontUrl, gap = 2, text = "仙儿") {
+  if (![...document.fonts].some((f) => f.family === "CapsulePixel")) {
+    const face = new FontFace("CapsulePixel", `url(${fontUrl})`);
+    document.fonts.add(await face.load());
+  }
+  const c = makeCanvas(40, 24);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.font = "12px CapsulePixel";
+  ctx.fillStyle = "#fff";
+  const glyphs = [];
+  for (const ch of text) {
+    ctx.clearRect(0, 0, 40, 24);
+    ctx.fillText(ch, 2, 16);
+    const { data } = ctx.getImageData(0, 0, 40, 24);
+    const px = [];
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) if (data[(y * 40 + x) * 4 + 3] >= 128) px.push([x, y]);
+    const left = Math.min(...px.map(([x]) => x));
+    glyphs.push(px.map(([x, y]) => [x - left, y]));
+  }
+  const top = Math.min(...glyphs.flat().map(([, y]) => y));
+  let cursor = 0;
+  return glyphs.flatMap((px) => {
+    const placed = px.map(([x, y]) => [x + cursor, y - top]);
+    cursor += Math.max(...px.map(([x]) => x)) + 1 + gap;
+    return placed;
+  });
+}
+
+function scaled(canvas, w) {
+  const c = makeCanvas(w, Math.round((canvas.height * w) / canvas.width));
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
+// Keep the control strip inside the lower margin with the lens centred
+// on the glass. Only the export scene gets this shorter bank of buttons.
+function fitControls(shell,glass){
+  const margin=(gate.h-APERTURE.height)/2;
+  const controls=shell.getObjectByName("CRT controls");
+  controls.position.y=glass.position.y-(APERTURE.height+margin)/2;
+  controls.scale.y=.63;
+}
+
+// Use the casing depth to clip the glass matte to the actual bevel, even
+// at the rounded corners. This pass is only needed for a reusable frame.
+function frameLayer(renderer,scene,camera,glass,print,withGlass=false){
+  const depth=new T.MeshBasicMaterial({colorWrite:false});
+  // The matte removes coverage. Keep some of the rendered phosphor and
+  // more of the edge shadow and window reflection for the overlay version.
+  const matte=withGlass ? new T.ShaderMaterial({
+    vertexShader:`
+      varying vec2 face;
+      void main(){
+        face=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 face;
+      void main(){
+        vec2 edge=min(face,1.-face)*vec2(1.78,1.);
+        float aperture=smoothstep(.0,.062,min(edge.x,edge.y));
+        vec2 p=face-.5;
+        float bow=p.x+.29*p.y*p.y-.06*p.y;
+        float pane=smoothstep(.27,.38,bow)*(1.-smoothstep(.44,.5,bow))*smoothstep(-.13,.18,p.y);
+        float raster=.5+.5*cos(6.2831853*(face.y*103.+p.x*p.x*1.5));
+        float mask=aperture*(.925-.055*raster-.27*pane);
+        gl_FragColor=vec4(mask);
+      }`
+  }) : new T.MeshBasicMaterial();
+  const material=glass.material;
+  const color=renderer.getClearColor(new T.Color()), alpha=renderer.getClearAlpha();
+  renderer.setClearColor(0,0);
+  glass.visible=false;
+  scene.overrideMaterial=depth;
+  renderer.render(scene,camera);
+  scene.overrideMaterial=null;
+  renderer.autoClear=false;
+  glass.visible=true;
+  glass.material=matte;
+  renderer.render(glass,camera);
+  glass.material=material;
+  renderer.autoClear=true;
+  renderer.setClearColor(color,alpha);
+  depth.dispose(); matte.dispose();
+  const layer=makeCanvas(print.width,print.height), c=layer.getContext("2d");
+  c.drawImage(print,0,0);
+  c.globalCompositeOperation="destination-out";
+  c.drawImage(renderer.domElement,0,0,layer.width,layer.height);
+  return layer;
+}
+
+async function castArtwork(){
+  const portraits=await Promise.all(cast.map(async ({src})=>{
+    const img=new Image();
+    img.src=src;
+    await img.decode();
+    return img;
+  }));
+  const title=await glyphPixels(font,design.titleGap,design.title);
+  const subtitle=await glyphPixels(font,design.subtitleGap,design.subtitle);
+  return {portraits,title,subtitle};
+}
+
+// Three independent phosphor masks. Set the type for the *printed* glass
+// aspect ratio so the original square portraits keep their proportions.
+function castSignal({portraits,title,subtitle},layout){
+  const aspect=layout.w/layout.h;
+  const h=1080, w=Math.round(h*aspect*APERTURE.width/gate.w*gate.h/APERTURE.height);
+  const mask=makeCanvas(w,h), c=mask.getContext("2d");
+  const span=Math.min(.87*h,.34*w);
+  // Face the two pairs inwards. The upper pair recedes behind the title.
+  function portrait(i){
+    const {x,y,scale,flip}=cast[i], size=span*scale;
+    c.save();
+    c.translate(w*x,h*y);
+    if(flip) c.scale(-1,1);
+    c.drawImage(portraits[i],-size/2,0,size,size);
+    c.restore();
+  }
+  portrait(1);
+  portrait(2);
+  // Let the nearer faces occlude the rear pair's collars. Keep the
+  // linework above the lettering, leaving dark glass around the subtitle.
+  c.globalCompositeOperation="destination-in";
+  const sides=c.createLinearGradient(0,0,w,0);
+  for(const [stop,a] of [[.216,0],[.285,1],[.707,1],[.767,0]])
+    sides.addColorStop(stop,"rgba(0,0,0,"+a+")");
+  c.fillStyle=sides;
+  c.fillRect(0,0,w,h);
+  const base=c.createLinearGradient(0,.53*h,0,.746*h);
+  base.addColorStop(0,"#000");
+  base.addColorStop(1,"transparent");
+  c.fillStyle=base;
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="source-over";
+  portrait(0);
+  portrait(3);
+  c.globalCompositeOperation="source-in";
+  c.fillStyle="#00f";
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="destination-over";
+  c.fillStyle="#000";
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="lighter";
+  function type(points,[cx,cy,rw,rh],bold,ink){
+    const width=w*rw, height=h*rh;
+    const cols=1+Math.max(...points.map(([x])=>x)), rows=1+Math.max(...points.map(([,y])=>y));
+    const dx=width/cols,dy=height/rows;
+    c.fillStyle=ink;
+    for(const [x,y] of points){
+      c.fillRect(Math.round(w*cx-width/2+(x-bold)*dx),Math.round(h*cy-height/2+(y-bold)*dy),
+        Math.ceil(dx*(1+bold*2)),Math.ceil(dy*(1+bold*2)));
+    }
+  }
+  type(title,layout.title,.045,"#f00");
+  type(subtitle,layout.subtitle,0,"#0f0");
+  const glow=makeCanvas(w,h), g=glow.getContext("2d");
+  g.filter="blur("+design.haloRadius+"px)";
+  g.drawImage(mask,0,0);
+  return [new T.CanvasTexture(mask),new T.CanvasTexture(glow)];
+}
+
+// Inject the illustration under the game's refracting glass. Leave the
+// material's window reflection, coating and the desk post pass intact.
+function mountCast(material){
+  const cover={value:null}, halation={value:null}, rows={value:0};
+  const compile=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>"cast-print";
+  material.onBeforeCompile=shader=>{
+    compile(shader);
+    Object.assign(shader.uniforms,{
+      cover,halation,rows,
+      outlineInk:{value:new T.Vector3(...design.portraitRGB)},
+      titleInk:{value:new T.Vector3(...design.titleRGB)},
+      subInk:{value:new T.Vector3(...design.subtitleRGB)}
+    });
+    shader.fragmentShader="uniform sampler2D cover,halation; uniform float rows; uniform vec3 outlineInk,titleInk,subInk;\n"+
+      shader.fragmentShader.replace("#include <color_fragment>",`
+        #include <color_fragment>
+        vec3 art=texture2D(cover,crtUv).rgb;
+        vec2 halo=texture2D(halation,crtUv).rg;
+        float raster=cos(6.2831853*(crtUv.y*rows+1.4*lens.x*lens.x));
+        float curtain=smoothstep(.005,.135,crtUv.y)*(1.-.84*smoothstep(.03,.56,halo.r+halo.g));
+        vec3 outlines=outlineInk*art.b*curtain*(1.+.48*coating);
+        vec3 scarlet=titleInk*art.r*(1.+.47*raster+.19*coating);
+        vec3 ivory=subInk*pow(art.g,1.56)*(1.+.095*raster+.12*coating);
+        vec3 bleed=vec3(.31,.034,.021)*halo.r+vec3(.073,.04,.02)*halo.g;
+        diffuseColor.rgb+=lip*(outlines+scarlet+ivory+bleed);
+      `);
+  };
+  return (art,layout)=>{
+    const {h}=layout;
+    [cover.value,halation.value]=castSignal(art,layout);
+    rows.value=Math.round(h*.815/(h<200 ? 3.2 : 4));
+    return ()=>{ cover.value.dispose(); halation.value.dispose(); };
+  };
+}
+
+// Photograph the actual desk with the cursor frozen between blinks.
+function renderNight(art=null){
+  const scene=new T.Scene(), sky=weatherFor(0);
+  const look={...design.look};
+  const desk=buildDesk(scene,sky,look);
+  const glass=scene.getObjectByName("Convex glass"), shell=glass.parent;
+  fitControls(shell,glass);
+  desk.power(true);
+  desk.glow(new T.Color(0xff6045),design.spill);
+  desk.setLamp(0,false,1);
+  const blank=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  blank.needsUpdate=true;
+  glass.material.map=blank;
+  const setCast=art && mountCast(glass.material);
+  glass.material.userData.windowLight.value*=design.windowLight;
+  const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(gate.h/160)),gate.w/gate.h,.5,6800);
+  camera.position.copy(shell.localToWorld(new T.Vector3(0,glass.position.y,97.72)));
+  shell.getWorldQuaternion(camera.quaternion);
+  camera.updateMatrixWorld();
+  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
+  const post=createPost(renderer,look), images={};
+  for(const [name,layout] of Object.entries(layouts)){
+    const {w,h}=layout;
+    // Print the game's Bayer grid at delivery size. Supersampling the
+    // finished frame averages away the dark dots in the bezel.
+    look.pixelSize=layout.pixel;
+    const release=setCast && setCast(art,layout);
+    renderer.setSize(w,h,false);
+    post.resize(w,h);
+    desk.prepare(renderer,camera,false,0);
+    // Resolve the entire illustration at native size before printing the
+    // dot grid. The game's centre-only trace assumes a 16:9 viewport.
+    post.draw(scene,camera,1729,art ? .999 : 1,Math.min(1,sky.fill*4+sky.lamp*.5),null);
+    const print=scaled(renderer.domElement,w);
+    const canvas=mode==="frame" || mode==="overlay"
+      ? frameLayer(renderer,scene,camera,glass,print,mode==="overlay") : print;
+    canvas.hidden=true;
+    canvas.title="点击或按 S 导出 PNG，按 1 / 2 / 3 切换尺寸";
+    document.querySelector("main").append(canvas);
+    const suffix=art ? "cast" : "night_"+mode;
+    images[name]={canvas,file:name+"_crt_"+suffix+"_"+w+"x"+h+".png"};
+    release?.();
+  }
+  blank.dispose(); desk.glass.dispose(); desk.dispose(); post.dispose(); renderer.dispose();
+  return images;
+}
+
+
+const query=new URLSearchParams(location.search);
+const mode=["blank","frame","overlay"].includes(query.get("mode")) ? query.get("mode") : "cast";
+const images=renderNight(mode==="cast" ? await castArtwork() : null);
+const keys=Object.keys(images);
+const hints=keys.map((key,i)=>{
+  const {w,h}=layouts[key];
+  const hint=document.createElement("span");
+  hint.innerHTML=`<kbd>${i+1}</kbd> ${w} × ${h}`;
+  document.querySelector("footer").append(hint);
+  return hint;
+});
+let current;
+function show(key){
+  if(!Object.hasOwn(images,key)) return;
+  current=key;
+  hints.forEach((hint,i)=>{
+    if(keys[i]===key) hint.setAttribute("aria-current","true");
+    else hint.removeAttribute("aria-current");
+  });
+  for(const [name,img] of Object.entries(images)) img.canvas.hidden=name!==key;
+  document.title=images[key].file;
+}
+function exportPNG(key=current){
+  const {canvas,file}=images[key];
+  const link=document.createElement("a");
+  link.download=file;
+  link.href=canvas.toDataURL("image/png");
+  link.click();
+}
+show(Object.hasOwn(images,query.get("size")) ? query.get("size") : "header");
+window.addEventListener("keydown",e=>{
+  if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if(e.key.toLowerCase()==="s") exportPNG();
+  if(/^[1-9]$/.test(e.key)) show(keys[Number(e.key)-1]);
+});
+for(const img of Object.values(images)) img.canvas.addEventListener("click",()=>exportPNG());
+window.exportPNG=exportPNG;
+window.capsule=images;
+</script>
+</body>
+</html>

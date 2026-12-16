@@ -1,0 +1,35 @@
+.night-room {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  background: #030304;
+}
+.night-frame {
+  position: relative;
+  width: min(100vw,177.7778vh);
+  aspect-ratio: 16 / 9;
+  opacity: 0;
+  transition: opacity .24s ease;
+}
+.night-room.visible .night-frame { opacity: 1; transition-duration: .65s; }
+.night-frame canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.night-frame canvas.hot { cursor: var(--cur-hand,pointer); }
+
+/* Seated: the 2D screen lies over the glass in the screen shot (see fit()
+   in main.js). At the desk and while the camera moves it is hidden. */
+:root[data-seat] .stage { z-index: 1; transition: opacity .28s ease, visibility 0s; }
+:root[data-seat="desk"] .stage {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .2s ease, visibility 0s .2s;
+}
+/* Phones use the compact full-window layout; the room is not shown behind it. */
+:root[data-compact][data-seat="screen"] .night-room { visibility: hidden; }
+/* Outside the screen, a click goes back to the desk. */
+:root[data-seat="screen"][data-leave] :is(.stage, .night-room) { cursor: var(--cur-hand,pointer); }
+@media (prefers-reduced-motion: reduce) {
+  .night-room .night-frame, :root[data-seat] .stage { transition: none; }
+}

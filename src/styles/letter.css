@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Qianti Letter";
+  src: url("../../assets/fonts/pingfang-qianti-letter.woff?v=d613b3df") format("woff");
+  font-display: block;
+}
+/* 抬头的宋体：思源宋体（Noto Serif SC，OFL），只裁了抬头的字 */
+@font-face {
+  font-family: "Letter Head Song";
+  src: url("../../assets/fonts/noto-serif-sc-letter-head.woff?v=7ed18893") format("woff");
+  font-display: block;
+}
