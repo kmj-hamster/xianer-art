@@ -13,13 +13,23 @@
     main { display:grid; place-items:center }
     canvas { max-width:100vw; max-height:calc(100vh - 88px); cursor:pointer }
     footer { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 26px; padding:0 12px 8px }
+    #bezel { background:none; color:inherit; font:inherit; border:0; padding:0; cursor:pointer }
+    #bezel:hover kbd, #bezel:focus-visible kbd { background:white; color:#160908 }
+    #bezel strong { font-weight:500 }
+    #sizes { display:flex; justify-content:center; flex-wrap:wrap; gap:6px 18px }
     footer span { white-space:nowrap }
     kbd { font:600 14px/1.2 ui-monospace, monospace; padding:2px 5px; border:1px solid #ffffff80; border-radius:4px }
     [aria-current] kbd { background:white; color:#160908 }
-    @media (max-width:740px) {
+    @media (max-width:920px) {
       footer { font-size:13px; gap:8px 14px }
-      footer span:first-child { flex-basis:100%; text-align:center }
+      #sizes { width:100% }
       canvas { max-height:max(80px,calc(100dvh - 124px)) }
+    }
+    @media (max-width:540px) {
+      #sizes > span:first-child { display:none }
+      #sizes { gap:6px 10px }
+      footer { padding:0 6px 8px }
+      canvas { max-height:max(80px,calc(100dvh - 150px)) }
     }
   </style>
 </head>
@@ -27,11 +37,13 @@
 <main aria-label="胶囊图预览"></main>
 <footer aria-label="操作方法">
   <span>点击图片或按 <kbd>S</kbd> 导出 PNG</span>
-  <span>按数字键切换尺寸</span>
+  <button id="bezel" type="button" aria-keyshortcuts="B">按 <kbd>B</kbd> 切换边框 · <strong aria-live="polite"></strong></button>
+  <div id="sizes"><span>切换尺寸</span></div>
 </footer>
 <script type="module">
 import * as T from "three";
-import { APERTURE } from "./src/room/computer.js";
+import { roomSurfaces } from "./src/room/surface.js";
+import { APERTURE, workstation } from "./src/room/computer.js";
 import { createPost } from "./src/room/post.js";
 import { deskLook } from "./src/room/look.js";
 import { buildDesk } from "./src/room/desk.js";
@@ -57,6 +69,7 @@ const design={
   // 线性 RGB，允许超过 1 形成辉光。先配色，最后再经过游戏调色和抖动。
   titleRGB:[1.14,.194,.135], subtitleRGB:[1.42,1.23,1.06], portraitRGB:[.105,.014,.01],
   haloRadius:32, spill:.105, windowLight:.55,
+  studioLook:{grain:.026,dither:.86,exposure:1.06,vignette:.76},
   look:{...deskLook}, // 例如在这里加 grain:.02，仅影响本页
 };
 const gate={w:44.8,h:27.6}; // 镜头取景宽高，单位 cm。玻璃开口为 40 × 22.5。
@@ -69,7 +82,7 @@ const layouts={
 
 // —— 画面与导出 ——
 // 屏幕内的剪影和字由 castSignal 排版，mountCast 将发光层注入显像管材质。
-// renderNight 渲染真实的 3D 场景，frameLayer 负责透明外壳和带玻璃的叠层。
+// renderSet 渲染真实的 3D 场景，frameLayer 负责透明外壳和带玻璃的叠层。
 async function glyphPixels(fontUrl, gap = 2, text = "仙儿") {
   if (![...document.fonts].some((f) => f.family === "CapsulePixel")) {
     const face = new FontFace("CapsulePixel", `url(${fontUrl})`);
@@ -270,67 +283,139 @@ function mountCast(material){
   };
 }
 
-// Photograph the actual desk with the cursor frozen between blinks.
-function renderNight(art=null){
-  const scene=new T.Scene(), sky=weatherFor(0);
-  const look={...design.look};
-  const desk=buildDesk(scene,sky,look);
-  const glass=scene.getObjectByName("Convex glass"), shell=glass.parent;
+// 红蓝版复用早期亮壳的灯位与窗格倒影。只改光和面板，沿用同一块玻璃上的排版。
+function studioRig(scene,blank){
+  const [panel]=workstation(new T.Group(),blank);
+  const shell=panel.root;
+  shell.position.set(0,0,0);
+  shell.rotation.set(0,0,0);
+  scene.add(shell);
+  const glass=shell.getObjectByName("Convex glass");
+  const controls=shell.getObjectByName("CRT controls");
   fitControls(shell,glass);
+  controls.scale.y=.78;
+  // 面板积灰遮罩按模型名缓存。亮版的按钮更高，使用独立的遮罩。
+  shell.name="CRT studio";
+  const surfaces=roomSurfaces(), mask=surfaces.panelMask(panel);
+  const aged=new Map();
+  shell.traverse(obj=>{
+    const m=obj.material;
+    if(!m?.isMeshStandardMaterial || m.map) return;
+    if(!aged.has(m)) aged.set(m,surfaces.age(m.clone(),"plastic",mask));
+    obj.material=aged.get(m);
+  });
+  scene.add(new T.HemisphereLight(0xffd2b1,0x645454,.046));
+  function light(color,intensity,x,y,z){
+    const source=new T.PointLight(color,intensity,55);
+    source.position.set(x,y,z);
+    scene.add(source);
+  }
+  light(0xff4933,390,-9,2,25);
+  light(0xff5035,275,9,-3,24);
+  light(0xff995e,70,-18,-15,22);
+  light(0x80b9ff,240,25,19,23);
+  light(0xffad67,135,-26,12,22);
+  light(0xff5420,.9,12,controls.position.y,18.8);
+  shell.getObjectByName("Power lamp").material.color.multiplyScalar(2.6);
+  const compile=glass.material.onBeforeCompile;
+  glass.material.onBeforeCompile=shader=>{
+    compile(shader);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`
+      {
+        vec2 p=vMapUv-.5;
+        float dust=crtHash(floor(vMapUv*vec2(500.,232.)))-.5;
+        vec3 base=vec3(.022,.003,.0034)*exp(-dot(p,p)*7.)*(1.+dust*.82);
+        vec2 q=vec2(p.x+.20*p.y*p.y-.09*p.y,p.y+.29*p.x);
+        float pane=smoothstep(.22,.32,q.x)*(1.-smoothstep(.46,.5,q.x))*smoothstep(-.20,.33,q.y);
+        pane*=.24+.76*smoothstep(.008,.024,abs(q.x-.396));
+        pane*=.25+.75*smoothstep(.009,.025,abs(q.y-.314));
+        vec2 snow=q*vec2(87.,43.);
+        float flake=step(.935,crtHash(floor(snow)))*(1.-smoothstep(.03,.19,length(fract(snow)-.5)));
+        vec3 windowLight=vec3(.009,.017,.033)*pane*(1.+dust*.65+flake*9.);
+        float rim=smoothstep(.002,.052,min(edge.x,edge.y));
+        diffuseColor.rgb=(base+windowLight)*(.16+.84*rim);
+      }
+      #include <color_fragment>
+    `);
+  };
+  return {glass,fill:1,dispose:()=>surfaces.dispose()};
+}
+
+function nightRig(scene,blank,look){
+  const sky=weatherFor(0);
+  const desk=buildDesk(scene,sky,look);
+  const glass=scene.getObjectByName("Convex glass");
+  fitControls(glass.parent,glass);
   desk.power(true);
   desk.glow(new T.Color(0xff6045),design.spill);
   desk.setLamp(0,false,1);
+  glass.material.map=blank;
+  glass.material.userData.windowLight.value*=design.windowLight;
+  return {
+    glass,fill:Math.min(1,sky.fill*4+sky.lamp*.5),
+    prepare:(renderer,camera)=>desk.prepare(renderer,camera,false,0),
+    dispose(){desk.glass.dispose();desk.dispose();}
+  };
+}
+
+function renderSet(bezel,art){
+  const bright=bezel==="studio";
+  const scene=new T.Scene();
+  const look=bright ? {...design.look,...design.studioLook} : {...design.look};
   const blank=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   blank.needsUpdate=true;
-  glass.material.map=blank;
+  const rig=bright ? studioRig(scene,blank) : nightRig(scene,blank,look);
+  const {glass}=rig, shell=glass.parent;
   const setCast=art && mountCast(glass.material);
-  glass.material.userData.windowLight.value*=design.windowLight;
   const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(gate.h/160)),gate.w/gate.h,.5,6800);
   camera.position.copy(shell.localToWorld(new T.Vector3(0,glass.position.y,97.72)));
   shell.getWorldQuaternion(camera.quaternion);
   camera.updateMatrixWorld();
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});
-  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.enabled=!bright;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
-  renderer.shadowMap.needsUpdate=true;
+  renderer.shadowMap.needsUpdate=!bright;
   const post=createPost(renderer,look), images={};
   for(const [name,layout] of Object.entries(layouts)){
     const {w,h}=layout;
-    // Print the game's Bayer grid at delivery size. Supersampling the
-    // finished frame averages away the dark dots in the bezel.
-    look.pixelSize=layout.pixel;
+    // 亮壳保留细网点和清晰的按键，关灯版保持游戏中较粗的网点。
+    const scale=bright ? (name==="small" ? 4 : 2) : 1;
+    look.pixelSize=bright ? 2 : layout.pixel;
+    if(bright) look.bloom=name==="small" ? .25 : .38;
     const release=setCast && setCast(art,layout);
-    renderer.setSize(w,h,false);
-    post.resize(w,h);
-    desk.prepare(renderer,camera,false,0);
-    // Resolve the entire illustration at native size before printing the
-    // dot grid. The game's centre-only trace assumes a 16:9 viewport.
-    post.draw(scene,camera,1729,art ? .999 : 1,Math.min(1,sky.fill*4+sky.lamp*.5),null);
+    renderer.setSize(w*scale,h*scale,false);
+    post.resize(w*scale,h*scale);
+    rig.prepare?.(renderer,camera);
+    // 按整块玻璃解析人物线稿，避免宽幅画面中央的重影。
+    post.draw(scene,camera,1729,art ? .999 : 1,rig.fill,null);
     const print=scaled(renderer.domElement,w);
     const canvas=mode==="frame" || mode==="overlay"
       ? frameLayer(renderer,scene,camera,glass,print,mode==="overlay") : print;
     canvas.hidden=true;
-    canvas.title="点击或按 S 导出 PNG，按 1 / 2 / 3 切换尺寸";
+    canvas.title="点击或按 S 导出 PNG，按 B 切换边框，按 1 / 2 / 3 切换尺寸";
     document.querySelector("main").append(canvas);
-    const suffix=art ? "cast" : "night_"+mode;
+    const suffix=bright ? "studio_"+mode : art ? "cast" : "night_"+mode;
     images[name]={canvas,file:name+"_crt_"+suffix+"_"+w+"x"+h+".png"};
     release?.();
   }
-  blank.dispose(); desk.glass.dispose(); desk.dispose(); post.dispose(); renderer.dispose();
+  blank.dispose(); rig.dispose(); post.dispose(); renderer.dispose();
   return images;
 }
 
 
 const query=new URLSearchParams(location.search);
 const mode=["blank","frame","overlay"].includes(query.get("mode")) ? query.get("mode") : "cast";
-const images=renderNight(mode==="cast" ? await castArtwork() : null);
-const keys=Object.keys(images);
+const art=mode==="cast" ? await castArtwork() : null;
+const sets=new Map();
+const bezelButton=document.querySelector("#bezel");
+const keys=Object.keys(layouts);
+let bezel, images;
 const hints=keys.map((key,i)=>{
   const {w,h}=layouts[key];
   const hint=document.createElement("span");
   hint.innerHTML=`<kbd>${i+1}</kbd> ${w} × ${h}`;
-  document.querySelector("footer").append(hint);
+  document.querySelector("#sizes").append(hint);
   return hint;
 });
 let current;
@@ -351,15 +436,31 @@ function exportPNG(key=current){
   link.href=canvas.toDataURL("image/png");
   link.click();
 }
-show(Object.hasOwn(images,query.get("size")) ? query.get("size") : "header");
+function selectBezel(next){
+  if(!sets.has(next)){
+    const result=renderSet(next,art);
+    for(const img of Object.values(result)) img.canvas.addEventListener("click",()=>exportPNG());
+    sets.set(next,result);
+  }
+  if(images) images[current].canvas.hidden=true;
+  bezel=next;
+  images=sets.get(bezel);
+  window.capsule=images;
+  bezelButton.querySelector("strong").textContent=bezel==="studio" ? "红蓝倒影" : "关灯";
+  show(current);
+}
+function toggleBezel(){ selectBezel(bezel==="studio" ? "night" : "studio"); }
+current=Object.hasOwn(layouts,query.get("size")) ? query.get("size") : "header";
+const preferred=query.get("bezel");
+selectBezel(["night","studio"].includes(preferred) ? preferred : art ? "studio" : "night");
+bezelButton.addEventListener("click",toggleBezel);
 window.addEventListener("keydown",e=>{
   if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if(e.key.toLowerCase()==="b") toggleBezel();
   if(e.key.toLowerCase()==="s") exportPNG();
   if(/^[1-9]$/.test(e.key)) show(keys[Number(e.key)-1]);
 });
-for(const img of Object.values(images)) img.canvas.addEventListener("click",()=>exportPNG());
 window.exportPNG=exportPNG;
-window.capsule=images;
 </script>
 </body>
 </html>
