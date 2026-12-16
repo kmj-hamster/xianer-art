@@ -4,7 +4,7 @@
 
 1. 设计 Steam 宣传图（各种尺寸的胶囊图、库图、图标）
 2. 查看和改进游戏里的 CG 画面
-3. 预览 3D 分析室，调整四人 CRT 胶囊图并导出 PNG
+3. 预览 3D 分析室，调整CRT 胶囊图并导出 PNG
 
 页面都带游戏的 CRT 显示器质感（红磷光、扫描线、颗粒、暗角、弧面玻璃），和游戏里看到的一样。
 
@@ -32,7 +32,7 @@ npm run dev
 |---|---|---|
 | 首页 | `index.html` → `src/home.js` | 游戏的 CRT 显示器壳子。左下角“质感台”可以叠加试验中的画面效果（发糊、色差、重影、泛光、斑驳、信号故障）和调弧面玻璃的强度。设置存在浏览器里，CG 联播页也会用上。“复制数值”可以把结果发回给程序。 |
 | 3D 分析室 | [room.html](./room.html) | 真实 3D 书桌、台灯、雪景和镜头切换，屏幕内是静态 UI 样张。 |
-| 四人 CRT 胶囊图 | [capsule.html](./capsule.html) | 直接改 HTML 中的构图和着色参数，按 S 下载 PNG。 |
+| CRT 胶囊图 | [capsule.html](./capsule.html) | 直接改 HTML 中的构图和着色参数，按 S 下载 PNG。 |
 | Steam 宣传图 | `steam.html` → `src/steam/` | 左边选尺寸、调文字、边框、特效，右边预览；“导出当前 PNG”导出的就是预览这张图，尺寸正好是 Steam 要求的。 |
 | CG 联播 | `cg.html` → `src/cg/` | 游戏里 20 张 CG（去掉了文字），每张停 8 秒，用游戏同款的像素淡入淡出依次播放。右侧控制台可以点选某一张，写着快捷键：← → 换一张，空格 轮播开关，P 定格，R 重来，S 保存 PNG（CG 原画 1664×910），H 隐藏控制台（截图用）。换张时左下角会写出这张画面在哪个源文件里。 |
 
@@ -49,9 +49,15 @@ npm run dev
 
 场景源码在 `src/room/`。调镜头和交互看 `index.js`，模型和照明看 `computer.js`、`desk.js`、`task-lamp.js`，冬夜和窗景看 `night.js`、`window.js`、`yard.js`，颗粒、网点与调色看 `look.js` 和 `post.js`。桌面稿纸的字在 `src/data/case-note.js`，使用 `assets/fonts/` 下的两个 WOFF 字体子集。修改场景源码也会影响胶囊图。只改构图时请直接改 `capsule.html`。
 
-## 四人 CRT 胶囊图
+## CRT 胶囊图
 
-从首页点 **四人 CRT 胶囊图**。默认显示**红蓝倒影**。**按 B 或点击画面下方的“切换边框”**，可在红蓝倒影和关灯之间切换。白字标出当前边框与尺寸。切换边框保留当前尺寸，四人头像和两行标题共用同一份排版。提示不会进入 PNG。按 **1 / 2 / 3** 切换预览，**按 S 或点击图片**保存当前尺寸的 PNG。预览会适应窗口，下载按原始尺寸输出。保存源文件后刷新即可重绘。
+从首页点 **CRT 胶囊图**。默认显示红蓝倒影边框和四头像＋文字。可以直接点击画面下方的两处白字，或使用以下快捷键。
+
+- **B** 在红蓝倒影和关灯之间切换，保留内容。
+- **C** 在四头像＋文字和纯文字之间切换，保留边框。
+- **1 / 2 / 3** 切尺寸。**S** 或点击图片导出当前组合的 PNG。
+
+两种内容与两种边框任意组合，共四种方案。切换方案保留尺寸。白字只在预览页显示，缩放窗口不影响输出分辨率。修改 HTML 后保存，刷新即可重绘。
 
 | 键 | 预览地址 | 输出 |
 |---|---|---|
@@ -63,12 +69,13 @@ npm run dev
 
 - `cast` 引用 `设计师素材/头像/1088px/` 的四张透明线稿，顺序是陈雪、李小云、关占山、关山岗。后两人水平翻转。可调中心 x、顶边 y、大小 scale 和翻转 flip。
 - `design` 调标题、副标题、字间距、线性 RGB、光晕和窗光。打开 `layouts` 可按尺寸分别改两行字的位置和大小，参数依次为中心 x、中心 y、宽、高，均按玻璃开口比例填写。
+- `textDesign` 和 `textSignal` 控制纯文字版的大号红字、暖白副标题、两侧短线和各尺寸的字距、宽度与加粗量。两版共用 `design.title` 与 `design.subtitle` 的文字。
 - `castSignal` 负责线稿层次、遮罩和像素字，`mountCast` 负责屏幕发光、扫描线，`renderSet` 调用 Three.js 场景和游戏后处理。`studioRig` 控制红蓝灯光、按键和窗格倒影，`nightRig` 保持关灯场景。要换整张屏幕设计，从 `castSignal` 入手。
 - 页面渲染完成后，在浏览器控制台调用 `exportPNG("main")` 可直接下载指定规格。`window.capsule.header.canvas` 等对象可供自动化截图或批量导出。
 
 ### 现成边框与样图
 
-[设计师素材/CRT胶囊图](./设计师素材/CRT胶囊图/) 内保留三种规格的原始 PNG。**关灯版**和**旧版**分别保留原始暗壳和早期亮壳。**四人成图**内的 `studio_cast` 是带窗格倒影的亮版，`crt_cast` 是关灯版。透明外壳或玻璃叠层应放在自制画面的上方。
+[设计师素材/CRT胶囊图](./设计师素材/CRT胶囊图/) 内保留三种规格的原始 PNG。**关灯版**和**旧版**分别保留原始暗壳和早期亮壳。[纯文字成图](./设计师素材/CRT胶囊图/纯文字成图/) 内的 `studio_text` 和 `night_text` 对应两种边框。**四人成图**内的 `studio_cast` 是带窗格倒影的亮版，`crt_cast` 是关灯版。透明外壳或玻璃叠层应放在自制画面的上方。
 
 | 文件名标记 | 用途 | 预览地址 |
 |---|---|---|
@@ -76,8 +83,9 @@ npm run dev
 | `frame` | 屏幕区域透明，只留机壳 | `capsule.html?mode=frame` |
 | `overlay` | 半透明玻璃，带反光与边缘暗影 | `capsule.html?mode=overlay` |
 | `cast` | 四人剪影和标题成图 | `capsule.html` |
+| `text` | 纯文字成图 | `capsule.html?mode=text` |
 
-在网址中使用 `bezel=studio` 或 `bezel=night` 指定边框，例如 `capsule.html?bezel=night&size=small`。空屏、透明外壳与叠层默认使用关灯版，也可以按 B 切换。要导出亮版叠层，可打开 `capsule.html?mode=overlay&bezel=studio&size=main`。导出的文件进入浏览器下载目录，素材目录内的原图不会自动改写。
+在网址中使用 `bezel=studio` 或 `bezel=night` 指定边框，例如 `capsule.html?bezel=night&mode=text&size=small`。空屏、透明外壳与叠层默认使用关灯版，只支持 B 切换边框。要导出亮版叠层，可打开 `capsule.html?mode=overlay&bezel=studio&size=main`。导出的文件进入浏览器下载目录，素材目录内的原图不会自动改写。
 
 ## Steam 宣传图（`src/steam/`）
 

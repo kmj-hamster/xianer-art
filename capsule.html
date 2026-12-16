@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>仙儿 · 四人 CRT 胶囊图</title>
+  <title>仙儿 · CRT 胶囊图</title>
   <style>
     body {
       margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
@@ -13,22 +13,23 @@
     main { display:grid; place-items:center }
     canvas { max-width:100vw; max-height:calc(100vh - 88px); cursor:pointer }
     footer { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 26px; padding:0 12px 8px }
-    #bezel { background:none; color:inherit; font:inherit; border:0; padding:0; cursor:pointer }
-    #bezel:hover kbd, #bezel:focus-visible kbd { background:white; color:#160908 }
-    #bezel strong { font-weight:500 }
+    footer button { white-space:nowrap; background:none; color:inherit; font:inherit; border:0; padding:0; cursor:pointer }
+    footer button:hover kbd, footer button:focus-visible kbd { background:white; color:#160908 }
+    footer button strong { font-weight:500 }
     #sizes { display:flex; justify-content:center; flex-wrap:wrap; gap:6px 18px }
     footer span { white-space:nowrap }
     kbd { font:600 14px/1.2 ui-monospace, monospace; padding:2px 5px; border:1px solid #ffffff80; border-radius:4px }
     [aria-current] kbd { background:white; color:#160908 }
-    @media (max-width:920px) {
+    @media (max-width:1120px) {
       footer { font-size:13px; gap:8px 14px }
       #sizes { width:100% }
       canvas { max-height:max(80px,calc(100dvh - 124px)) }
     }
-    @media (max-width:540px) {
+    @media (max-width:610px) {
       #sizes > span:first-child { display:none }
       #sizes { gap:6px 10px }
       footer { padding:0 6px 8px }
+      footer > span { width:100%; text-align:center }
       canvas { max-height:max(80px,calc(100dvh - 150px)) }
     }
   </style>
@@ -38,6 +39,7 @@
 <footer aria-label="操作方法">
   <span>点击图片或按 <kbd>S</kbd> 导出 PNG</span>
   <button id="bezel" type="button" aria-keyshortcuts="B">按 <kbd>B</kbd> 切换边框 · <strong aria-live="polite"></strong></button>
+  <button id="content" type="button" aria-keyshortcuts="C">按 <kbd>C</kbd> 切换内容 · <strong aria-live="polite"></strong></button>
   <div id="sizes"><span>切换尺寸</span></div>
 </footer>
 <script type="module">
@@ -56,7 +58,7 @@ import zhan from "./设计师素材/头像/1088px/00-关占山.png";
 import gang from "./设计师素材/头像/1088px/08-关山岗.png";
 
 // —— 设计稿 ——
-// 1 / 2 / 3 切尺寸。按 S 或点击画面下载当前尺寸，浏览器缩放不会改变 PNG。
+// B 切边框，C 切内容，1 / 2 / 3 切尺寸。按 S 或点击画面下载当前尺寸，浏览器缩放不会改变 PNG。
 // 人物坐标按玻璃宽高的比例计算。x 表示中心，y 为原稿顶边，flip 是水平翻转。
 const cast=[
   {src:chen, x:.166, y:.218, scale:1,    flip:false},
@@ -71,6 +73,16 @@ const design={
   haloRadius:32, spill:.105, windowLight:.55,
   studioLook:{grain:.026,dither:.86,exposure:1.06,vignette:.76},
   look:{...deskLook}, // 例如在这里加 grain:.02，仅影响本页
+};
+// 纯文字版沿用早期字标。位置按玻璃高度计算，字粒、间距和装饰线以 1080 高的画板为准。
+const textDesign={
+  titleGap:3, subtitleGap:6, titleY:.36, subtitleY:.798,
+  titleRGB:[1.34,.092,.058], subtitleRGB:[1.04,.68,.46], haloRadius:45,
+  ruleLength:140, ruleGap:60, ruleHeight:4,
+  // 每种尺寸分别调整标题的横向拉伸、加粗量和副标题字粒大小。
+  header:{stretch:1.09, bold:4, unit:12},
+  main:  {stretch:1.025,bold:4, unit:12},
+  small: {stretch:1.22, bold:6, unit:15}
 };
 const gate={w:44.8,h:27.6}; // 镜头取景宽高，单位 cm。玻璃开口为 40 × 22.5。
 // 标题排版的数组依次为 [中心 x, 中心 y, 宽, 高]，均相对于玻璃开口。
@@ -188,6 +200,43 @@ async function castArtwork(){
   return {portraits,title,subtitle};
 }
 
+async function textArtwork(){
+  const title=await glyphPixels(font,textDesign.titleGap,design.title);
+  const subtitle=await glyphPixels(font,textDesign.subtitleGap,design.subtitle);
+  return {title,subtitle};
+}
+
+// 按纯字标原稿的像素间距绘制，副标题两侧的线跟随文字宽度。
+function textSignal({title,subtitle},layout,name){
+  const h=1080, w=Math.round(h*layout.w/layout.h*APERTURE.width/gate.w*gate.h/APERTURE.height);
+  const mask=makeCanvas(w,h), c=mask.getContext("2d");
+  c.fillStyle="#000";
+  c.fillRect(0,0,w,h);
+  function line(points, center, unit, scaleX, bold, color) {
+    const cols=Math.max(...points.map(([x])=>x))+1, rows=Math.max(...points.map(([,y])=>y))+1;
+    const x0=(w-cols*unit*scaleX)/2, y0=h*center-rows*unit/2;
+    c.fillStyle=color;
+    for(const [x,y] of points) c.fillRect(Math.round(x0+x*unit*scaleX-bold),Math.round(y0+y*unit-bold),Math.ceil(unit*scaleX+2*bold),unit+2*bold);
+    return x0;
+  }
+  const {stretch,bold,unit}=textDesign[name];
+  const {titleY,subtitleY,ruleLength,ruleGap,ruleHeight}=textDesign;
+  line(title,titleY,48,stretch,bold,"#f00");
+  const margin=line(subtitle,subtitleY,unit,1,0,"#0f0");
+  c.fillStyle="#006600";
+  for(const x of [margin-ruleGap-ruleLength,w-margin+ruleGap]){
+    c.fillRect(x,Math.round(subtitleY*h-ruleHeight/2),ruleLength,ruleHeight);
+  }
+  return phosphorMaps(mask,textDesign.haloRadius);
+}
+
+function phosphorMaps(mask,radius){
+  const glow=makeCanvas(mask.width,mask.height), g=glow.getContext("2d");
+  g.filter="blur("+radius+"px)";
+  g.drawImage(mask,0,0);
+  return [new T.CanvasTexture(mask),new T.CanvasTexture(glow)];
+}
+
 // Three independent phosphor masks. Set the type for the *printed* glass
 // aspect ratio so the original square portraits keep their proportions.
 function castSignal({portraits,title,subtitle},layout){
@@ -241,25 +290,24 @@ function castSignal({portraits,title,subtitle},layout){
   }
   type(title,layout.title,.045,"#f00");
   type(subtitle,layout.subtitle,0,"#0f0");
-  const glow=makeCanvas(w,h), g=glow.getContext("2d");
-  g.filter="blur("+design.haloRadius+"px)";
-  g.drawImage(mask,0,0);
-  return [new T.CanvasTexture(mask),new T.CanvasTexture(glow)];
+  return phosphorMaps(mask,design.haloRadius);
 }
 
 // Inject the illustration under the game's refracting glass. Leave the
 // material's window reflection, coating and the desk post pass intact.
-function mountCast(material){
+function mountCast(material,textOnly){
+  const inks=textOnly ? textDesign : design;
   const cover={value:null}, halation={value:null}, rows={value:0};
   const compile=material.onBeforeCompile;
-  material.customProgramCacheKey=()=>"cast-print";
+  if(textOnly) material.defines={...material.defines,TITLE_ONLY:1};
+  material.customProgramCacheKey=()=>textOnly ? "type-print" : "cast-print";
   material.onBeforeCompile=shader=>{
     compile(shader);
     Object.assign(shader.uniforms,{
       cover,halation,rows,
       outlineInk:{value:new T.Vector3(...design.portraitRGB)},
-      titleInk:{value:new T.Vector3(...design.titleRGB)},
-      subInk:{value:new T.Vector3(...design.subtitleRGB)}
+      titleInk:{value:new T.Vector3(...inks.titleRGB)},
+      subInk:{value:new T.Vector3(...inks.subtitleRGB)}
     });
     shader.fragmentShader="uniform sampler2D cover,halation; uniform float rows; uniform vec3 outlineInk,titleInk,subInk;\n"+
       shader.fragmentShader.replace("#include <color_fragment>",`
@@ -272,13 +320,18 @@ function mountCast(material){
         vec3 scarlet=titleInk*art.r*(1.+.47*raster+.19*coating);
         vec3 ivory=subInk*pow(art.g,1.56)*(1.+.095*raster+.12*coating);
         vec3 bleed=vec3(.31,.034,.021)*halo.r+vec3(.073,.04,.02)*halo.g;
+        #ifdef TITLE_ONLY
+          scarlet=titleInk*art.r*(1.+.52*raster+.21*coating);
+          ivory=subInk*art.g*(1.+.15*raster+.12*coating);
+          bleed=vec3(.25,.009,.005)*halo.r+vec3(.095,.04,.018)*halo.g;
+        #endif
         diffuseColor.rgb+=lip*(outlines+scarlet+ivory+bleed);
       `);
   };
-  return (art,layout)=>{
+  return (art,layout,name)=>{
     const {h}=layout;
-    [cover.value,halation.value]=castSignal(art,layout);
-    rows.value=Math.round(h*.815/(h<200 ? 3.2 : 4));
+    [cover.value,halation.value]=textOnly ? textSignal(art,layout,name) : castSignal(art,layout);
+    rows.value=textOnly && h>=200 ? 89 : Math.round(h*.815/(h<200 ? 3.2 : 4));
     return ()=>{ cover.value.dispose(); halation.value.dispose(); };
   };
 }
@@ -358,7 +411,7 @@ function nightRig(scene,blank,look){
   };
 }
 
-function renderSet(bezel,art){
+function renderSet(bezel,mode,art){
   const bright=bezel==="studio";
   const scene=new T.Scene();
   const look=bright ? {...design.look,...design.studioLook} : {...design.look};
@@ -366,7 +419,7 @@ function renderSet(bezel,art){
   blank.needsUpdate=true;
   const rig=bright ? studioRig(scene,blank) : nightRig(scene,blank,look);
   const {glass}=rig, shell=glass.parent;
-  const setCast=art && mountCast(glass.material);
+  const setCast=art && mountCast(glass.material,mode==="text");
   const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(gate.h/160)),gate.w/gate.h,.5,6800);
   camera.position.copy(shell.localToWorld(new T.Vector3(0,glass.position.y,97.72)));
   shell.getWorldQuaternion(camera.quaternion);
@@ -383,7 +436,7 @@ function renderSet(bezel,art){
     const scale=bright ? (name==="small" ? 4 : 2) : 1;
     look.pixelSize=bright ? 2 : layout.pixel;
     if(bright) look.bloom=name==="small" ? .25 : .38;
-    const release=setCast && setCast(art,layout);
+    const release=setCast && setCast(art,layout,name);
     renderer.setSize(w*scale,h*scale,false);
     post.resize(w*scale,h*scale);
     rig.prepare?.(renderer,camera);
@@ -393,9 +446,9 @@ function renderSet(bezel,art){
     const canvas=mode==="frame" || mode==="overlay"
       ? frameLayer(renderer,scene,camera,glass,print,mode==="overlay") : print;
     canvas.hidden=true;
-    canvas.title="点击或按 S 导出 PNG，按 B 切换边框，按 1 / 2 / 3 切换尺寸";
+    canvas.title="点击或按 S 导出 PNG，按 B 切换边框，按 C 切换内容，按 1 / 2 / 3 切换尺寸";
     document.querySelector("main").append(canvas);
-    const suffix=bright ? "studio_"+mode : art ? "cast" : "night_"+mode;
+    const suffix=bright ? "studio_"+mode : mode==="cast" ? "cast" : "night_"+mode;
     images[name]={canvas,file:name+"_crt_"+suffix+"_"+w+"x"+h+".png"};
     release?.();
   }
@@ -405,12 +458,14 @@ function renderSet(bezel,art){
 
 
 const query=new URLSearchParams(location.search);
-const mode=["blank","frame","overlay"].includes(query.get("mode")) ? query.get("mode") : "cast";
-const art=mode==="cast" ? await castArtwork() : null;
+const layer=["blank","frame","overlay"].includes(query.get("mode")) ? query.get("mode") : null;
+const artwork=layer ? {} : {cast:await castArtwork(),text:await textArtwork()};
 const sets=new Map();
 const bezelButton=document.querySelector("#bezel");
+const contentButton=document.querySelector("#content");
+contentButton.hidden=!!layer;
 const keys=Object.keys(layouts);
-let bezel, images;
+let bezel, mode, images;
 const hints=keys.map((key,i)=>{
   const {w,h}=layouts[key];
   const hint=document.createElement("span");
@@ -436,27 +491,36 @@ function exportPNG(key=current){
   link.href=canvas.toDataURL("image/png");
   link.click();
 }
-function selectBezel(next){
-  if(!sets.has(next)){
-    const result=renderSet(next,art);
+function select(nextBezel,nextMode){
+  const id=nextBezel+"-"+nextMode;
+  if(!sets.has(id)){
+    const result=renderSet(nextBezel,nextMode,artwork[nextMode]);
     for(const img of Object.values(result)) img.canvas.addEventListener("click",()=>exportPNG());
-    sets.set(next,result);
+    sets.set(id,result);
   }
   if(images) images[current].canvas.hidden=true;
-  bezel=next;
-  images=sets.get(bezel);
+  bezel=nextBezel;
+  mode=nextMode;
+  images=sets.get(id);
   window.capsule=images;
   bezelButton.querySelector("strong").textContent=bezel==="studio" ? "红蓝倒影" : "关灯";
+  contentButton.querySelector("strong").textContent=mode==="text" ? "纯文字" : "四头像＋文字";
   show(current);
 }
-function toggleBezel(){ selectBezel(bezel==="studio" ? "night" : "studio"); }
+function toggleBezel(){ select(bezel==="studio" ? "night" : "studio",mode); }
+function toggleContent(){
+  if(!layer) select(bezel,mode==="text" ? "cast" : "text");
+}
 current=Object.hasOwn(layouts,query.get("size")) ? query.get("size") : "header";
 const preferred=query.get("bezel");
-selectBezel(["night","studio"].includes(preferred) ? preferred : art ? "studio" : "night");
+select(["night","studio"].includes(preferred) ? preferred : layer ? "night" : "studio",
+  layer ?? (query.get("mode")==="text" ? "text" : "cast"));
 bezelButton.addEventListener("click",toggleBezel);
+contentButton.addEventListener("click",toggleContent);
 window.addEventListener("keydown",e=>{
   if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if(e.key.toLowerCase()==="b") toggleBezel();
+  if(e.key.toLowerCase()==="c") toggleContent();
   if(e.key.toLowerCase()==="s") exportPNG();
   if(/^[1-9]$/.test(e.key)) show(keys[Number(e.key)-1]);
 });
