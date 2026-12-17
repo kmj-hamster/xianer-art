@@ -10,8 +10,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules (
-  echo 第一次运行，正在安装依赖，请稍等……
+if not exist node_modules\three\package.json (
+  echo 正在安装依赖，请稍等……
   call npm install
   if errorlevel 1 (
     echo 安装依赖失败，请把上面的报错截图发给程序。

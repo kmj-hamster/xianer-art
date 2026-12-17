@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D 桌面胶囊图 · 仙儿</title>
+  <link rel="stylesheet" href="./src/desk-capsule/style.css">
+</head>
+<body>
+  <header>
+    <a href="./index.html">← 工作台</a>
+    <h1>3D 桌面胶囊图</h1>
+    <button id="save" disabled aria-keyshortcuts="S">导出 PNG <kbd>S</kbd></button>
+  </header>
+  <main>
+    <section class="preview" aria-label="成图预览">
+      <nav id="sizes" aria-label="胶囊图尺寸"></nav>
+      <div id="stage">
+        <p id="loading" role="status">正在加载桌面与字体…</p>
+        <canvas id="print" hidden title="点击图片导出 PNG" aria-label="仙儿 · 冬至悬案"></canvas>
+      </div>
+      <footer>
+        <span id="file"></span>
+        <button id="zoom" aria-pressed="false">原尺寸</button>
+      </footer>
+    </section>
+    <aside>
+      <div class="tools">
+        <h2>调整当前尺寸</h2>
+        <button id="reset" disabled>恢复默认</button>
+      </div>
+      <p id="status" role="status"></p>
+      <fieldset id="controls" disabled></fieldset>
+    </aside>
+  </main>
+  <script type="module" src="./src/desk-capsule/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>仙儿 · CRT 胶囊图</title>
+  <style>
+    body {
+      margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:16px; color:white; background:#090607;
+      font:15px/1.6 system-ui, sans-serif;
+    }
+    main { display:grid; place-items:center }
+    canvas { max-width:100vw; max-height:calc(100vh - 88px); cursor:pointer }
+    footer { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px 26px; padding:0 12px 8px }
+    footer button { white-space:nowrap; background:none; color:inherit; font:inherit; border:0; padding:0; cursor:pointer }
+    footer button:hover kbd, footer button:focus-visible kbd { background:white; color:#160908 }
+    footer button strong { font-weight:500 }
+    #sizes { display:flex; justify-content:center; flex-wrap:wrap; gap:6px 18px }
+    footer span { white-space:nowrap }
+    kbd { font:600 14px/1.2 ui-monospace, monospace; padding:2px 5px; border:1px solid #ffffff80; border-radius:4px }
+    [aria-current] kbd { background:white; color:#160908 }
+    @media (max-width:1120px) {
+      footer { font-size:13px; gap:8px 14px }
+      #sizes { width:100% }
+      canvas { max-height:max(80px,calc(100dvh - 124px)) }
+    }
+    @media (max-width:610px) {
+      #sizes > span:first-child { display:none }
+      #sizes { gap:6px 10px }
+      footer { padding:0 6px 8px }
+      footer > span { width:100%; text-align:center }
+      canvas { max-height:max(80px,calc(100dvh - 150px)) }
+    }
+  </style>
+</head>
+<body>
+<main aria-label="胶囊图预览"></main>
+<footer aria-label="操作方法">
+  <span>点击图片或按 <kbd>S</kbd> 导出 PNG</span>
+  <button id="bezel" type="button" aria-keyshortcuts="B">按 <kbd>B</kbd> 切换边框 · <strong aria-live="polite"></strong></button>
+  <button id="content" type="button" aria-keyshortcuts="C">按 <kbd>C</kbd> 切换内容 · <strong aria-live="polite"></strong></button>
+  <div id="sizes"><span>切换尺寸</span></div>
+</footer>
+<script type="module">
+import * as T from "three";
+import { roomSurfaces } from "./src/room/surface.js";
+import { APERTURE, workstation } from "./src/room/computer.js";
+import { createPost } from "./src/room/post.js";
+import { deskLook } from "./src/room/look.js";
+import { buildDesk } from "./src/room/desk.js";
+import { weatherFor } from "./src/room/night.js";
+import { makeCanvas } from "./src/film/lib.js";
+import font from "./assets/fonts/fusion-pixel-12px-proportional-zh_hans.woff2?url";
+import chen from "./设计师素材/头像/1088px/01-陈雪.png";
+import li from "./设计师素材/头像/1088px/02-李小云.png";
+import zhan from "./设计师素材/头像/1088px/00-关占山.png";
+import gang from "./设计师素材/头像/1088px/08-关山岗.png";
+
+// —— 设计稿 ——
+// B 切边框，C 切内容，1 / 2 / 3 切尺寸。按 S 或点击画面下载当前尺寸，浏览器缩放不会改变 PNG。
+// 人物坐标按玻璃宽高的比例计算。x 表示中心，y 为原稿顶边，flip 是水平翻转。
+const cast=[
+  {src:chen, x:.166, y:.218, scale:1,    flip:false},
+  {src:li,   x:.369, y:.010, scale:1.03, flip:false},
+  {src:zhan, x:.626, y:.047, scale:.97,  flip:true},
+  {src:gang, x:.858, y:.099, scale:1.06, flip:true},
+];
+const design={
+  title:"仙儿", subtitle:"冬至悬案", titleGap:5, subtitleGap:4,
+  // 线性 RGB，允许超过 1 形成辉光。先配色，最后再经过游戏调色和抖动。
+  titleRGB:[1.14,.194,.135], subtitleRGB:[1.42,1.23,1.06], portraitRGB:[.105,.014,.01],
+  haloRadius:32, spill:.105, windowLight:.55,
+  studioLook:{grain:.026,dither:.86,exposure:1.06,vignette:.76},
+  look:{...deskLook}, // 例如在这里加 grain:.02，仅影响本页
+};
+// 纯文字版沿用早期字标。位置按玻璃高度计算，字粒、间距和装饰线以 1080 高的画板为准。
+const textDesign={
+  titleGap:3, subtitleGap:6, titleY:.36, subtitleY:.798,
+  titleRGB:[1.34,.092,.058], subtitleRGB:[1.04,.68,.46], haloRadius:45,
+  ruleLength:140, ruleGap:60, ruleHeight:4,
+  // 每种尺寸分别调整标题的横向拉伸、加粗量和副标题字粒大小。
+  header:{stretch:1.09, bold:4, unit:12},
+  main:  {stretch:1.025,bold:4, unit:12},
+  small: {stretch:1.22, bold:6, unit:15}
+};
+const gate={w:44.8,h:27.6}; // 镜头取景宽高，单位 cm。玻璃开口为 40 × 22.5。
+// 标题排版的数组依次为 [中心 x, 中心 y, 宽, 高]，均相对于玻璃开口。
+// 单行版只设宽度，按原字形的像素比例计算高度。
+const layouts={
+  header:{w:920, h:430, pixel:2, singleWidth:.49, title:[.5,.438,.465,.402], subtitle:[.5,.782,.235,.105]},
+  main:  {w:1232,h:706, pixel:2, singleWidth:.51, title:[.5,.438,.484,.380], subtitle:[.5,.762,.235,.097]},
+  small: {w:462, h:174, pixel:1, singleWidth:.49, title:[.5,.438,.490,.425], subtitle:[.5,.782,.284,.144]},
+};
+
+// —— 画面与导出 ——
+// 屏幕内的剪影和字由 castSignal 排版，mountCast 将发光层注入显像管材质。
+// renderSet 渲染真实的 3D 场景，frameLayer 负责透明外壳和带玻璃的叠层。
+async function glyphPixels(fontUrl, gap = 2, text = "仙儿") {
+  if (![...document.fonts].some((f) => f.family === "CapsulePixel")) {
+    const face = new FontFace("CapsulePixel", `url(${fontUrl})`);
+    document.fonts.add(await face.load());
+  }
+  const c = makeCanvas(40, 24);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.font = "12px CapsulePixel";
+  ctx.fillStyle = "#fff";
+  const glyphs = [];
+  for (const ch of text) {
+    ctx.clearRect(0, 0, 40, 24);
+    ctx.fillText(ch, 2, 16);
+    const { data } = ctx.getImageData(0, 0, 40, 24);
+    const px = [];
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) if (data[(y * 40 + x) * 4 + 3] >= 128) px.push([x, y]);
+    const left = Math.min(...px.map(([x]) => x));
+    glyphs.push(px.map(([x, y]) => [x - left, y]));
+  }
+  const top = Math.min(...glyphs.flat().map(([, y]) => y));
+  let cursor = 0;
+  return glyphs.flatMap((px) => {
+    const placed = px.map(([x, y]) => [x + cursor, y - top]);
+    cursor += Math.max(...px.map(([x]) => x)) + 1 + gap;
+    return placed;
+  });
+}
+
+function scaled(canvas, w) {
+  const c = makeCanvas(w, Math.round((canvas.height * w) / canvas.width));
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
+// Keep the control strip inside the lower margin with the lens centred
+// on the glass. Only the export scene gets this shorter bank of buttons.
+function fitControls(shell,glass){
+  const margin=(gate.h-APERTURE.height)/2;
+  const controls=shell.getObjectByName("CRT controls");
+  controls.position.y=glass.position.y-(APERTURE.height+margin)/2;
+  controls.scale.y=.63;
+}
+
+// Use the casing depth to clip the glass matte to the actual bevel, even
+// at the rounded corners. This pass is only needed for a reusable frame.
+function frameLayer(renderer,scene,camera,glass,print,withGlass=false){
+  const depth=new T.MeshBasicMaterial({colorWrite:false});
+  // The matte removes coverage. Keep some of the rendered phosphor and
+  // more of the edge shadow and window reflection for the overlay version.
+  const matte=withGlass ? new T.ShaderMaterial({
+    vertexShader:`
+      varying vec2 face;
+      void main(){
+        face=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 face;
+      void main(){
+        vec2 edge=min(face,1.-face)*vec2(1.78,1.);
+        float aperture=smoothstep(.0,.062,min(edge.x,edge.y));
+        vec2 p=face-.5;
+        float bow=p.x+.29*p.y*p.y-.06*p.y;
+        float pane=smoothstep(.27,.38,bow)*(1.-smoothstep(.44,.5,bow))*smoothstep(-.13,.18,p.y);
+        float raster=.5+.5*cos(6.2831853*(face.y*103.+p.x*p.x*1.5));
+        float mask=aperture*(.925-.055*raster-.27*pane);
+        gl_FragColor=vec4(mask);
+      }`
+  }) : new T.MeshBasicMaterial();
+  const material=glass.material;
+  const color=renderer.getClearColor(new T.Color()), alpha=renderer.getClearAlpha();
+  renderer.setClearColor(0,0);
+  glass.visible=false;
+  scene.overrideMaterial=depth;
+  renderer.render(scene,camera);
+  scene.overrideMaterial=null;
+  renderer.autoClear=false;
+  glass.visible=true;
+  glass.material=matte;
+  renderer.render(glass,camera);
+  glass.material=material;
+  renderer.autoClear=true;
+  renderer.setClearColor(color,alpha);
+  depth.dispose(); matte.dispose();
+  const layer=makeCanvas(print.width,print.height), c=layer.getContext("2d");
+  c.drawImage(print,0,0);
+  c.globalCompositeOperation="destination-out";
+  c.drawImage(renderer.domElement,0,0,layer.width,layer.height);
+  return layer;
+}
+
+async function castArtwork(){
+  const portraits=await Promise.all(cast.map(async ({src})=>{
+    const img=new Image();
+    img.src=src;
+    await img.decode();
+    return img;
+  }));
+  const title=await glyphPixels(font,design.titleGap,design.title);
+  const subtitle=await glyphPixels(font,design.subtitleGap,design.subtitle);
+  return {portraits,title,subtitle};
+}
+
+async function textArtwork(){
+  const title=await glyphPixels(font,textDesign.titleGap,design.title);
+  const subtitle=await glyphPixels(font,textDesign.subtitleGap,design.subtitle);
+  return {title,subtitle};
+}
+
+// 按纯字标原稿的像素间距绘制，副标题两侧的线跟随文字宽度。
+function textSignal({title,subtitle},layout,name){
+  const h=1080, w=Math.round(h*layout.w/layout.h*APERTURE.width/gate.w*gate.h/APERTURE.height);
+  const mask=makeCanvas(w,h), c=mask.getContext("2d");
+  c.fillStyle="#000";
+  c.fillRect(0,0,w,h);
+  function line(points, center, unit, scaleX, bold, color) {
+    const cols=Math.max(...points.map(([x])=>x))+1, rows=Math.max(...points.map(([,y])=>y))+1;
+    const x0=(w-cols*unit*scaleX)/2, y0=h*center-rows*unit/2;
+    c.fillStyle=color;
+    for(const [x,y] of points) c.fillRect(Math.round(x0+x*unit*scaleX-bold),Math.round(y0+y*unit-bold),Math.ceil(unit*scaleX+2*bold),unit+2*bold);
+    return x0;
+  }
+  const {stretch,bold,unit}=textDesign[name];
+  const {titleY,subtitleY,ruleLength,ruleGap,ruleHeight}=textDesign;
+  line(title,titleY,48,stretch,bold,"#f00");
+  const margin=line(subtitle,subtitleY,unit,1,0,"#0f0");
+  c.fillStyle="#006600";
+  for(const x of [margin-ruleGap-ruleLength,w-margin+ruleGap]){
+    c.fillRect(x,Math.round(subtitleY*h-ruleHeight/2),ruleLength,ruleHeight);
+  }
+  return phosphorMaps(mask,textDesign.haloRadius);
+}
+
+function phosphorMaps(mask,radius){
+  const glow=makeCanvas(mask.width,mask.height), g=glow.getContext("2d");
+  g.filter="blur("+radius+"px)";
+  g.drawImage(mask,0,0);
+  return [new T.CanvasTexture(mask),new T.CanvasTexture(glow)];
+}
+
+// Three independent phosphor masks. Set the type for the *printed* glass
+// aspect ratio so the original square portraits keep their proportions.
+function castSignal({portraits,title,subtitle},layout){
+  const aspect=layout.w/layout.h;
+  const h=1080, w=Math.round(h*aspect*APERTURE.width/gate.w*gate.h/APERTURE.height);
+  const mask=makeCanvas(w,h), c=mask.getContext("2d");
+  const span=Math.min(.87*h,.34*w);
+  // Face the two pairs inwards. The upper pair recedes behind the title.
+  function portrait(i){
+    const {x,y,scale,flip}=cast[i], size=span*scale;
+    c.save();
+    c.translate(w*x,h*y);
+    if(flip) c.scale(-1,1);
+    c.drawImage(portraits[i],-size/2,0,size,size);
+    c.restore();
+  }
+  portrait(1);
+  portrait(2);
+  // Let the nearer faces occlude the rear pair's collars. Keep the
+  // linework above the lettering, leaving dark glass around the subtitle.
+  c.globalCompositeOperation="destination-in";
+  const sides=c.createLinearGradient(0,0,w,0);
+  for(const [stop,a] of [[.216,0],[.285,1],[.707,1],[.767,0]])
+    sides.addColorStop(stop,"rgba(0,0,0,"+a+")");
+  c.fillStyle=sides;
+  c.fillRect(0,0,w,h);
+  const base=c.createLinearGradient(0,.53*h,0,.746*h);
+  base.addColorStop(0,"#000");
+  base.addColorStop(1,"transparent");
+  c.fillStyle=base;
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="source-over";
+  portrait(0);
+  portrait(3);
+  c.globalCompositeOperation="source-in";
+  c.fillStyle="#00f";
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="destination-over";
+  c.fillStyle="#000";
+  c.fillRect(0,0,w,h);
+  c.globalCompositeOperation="lighter";
+  function type(points,[cx,cy,rw,rh],bold,ink){
+    const width=w*rw;
+    const cols=1+Math.max(...points.map(([x])=>x)), rows=1+Math.max(...points.map(([,y])=>y));
+    const dx=width/cols, dy=rh==null ? dx : h*rh/rows, height=dy*rows;
+    c.fillStyle=ink;
+    for(const [x,y] of points){
+      c.fillRect(Math.round(w*cx-width/2+(x-bold)*dx),Math.round(h*cy-height/2+(y-bold)*dy),
+        Math.ceil(dx*(1+bold*2)),Math.ceil(dy*(1+bold*2)));
+    }
+  }
+  type(title,subtitle ? layout.title : [.5,.5,layout.singleWidth],.045,"#f00");
+  if(subtitle) type(subtitle,layout.subtitle,0,"#0f0");
+  return phosphorMaps(mask,design.haloRadius);
+}
+
+// Inject the illustration under the game's refracting glass. Leave the
+// material's window reflection, coating and the desk post pass intact.
+function mountCast(material,textOnly){
+  const inks=textOnly ? textDesign : design;
+  const cover={value:null}, halation={value:null}, rows={value:0};
+  const compile=material.onBeforeCompile;
+  if(textOnly) material.defines={...material.defines,TITLE_ONLY:1};
+  material.customProgramCacheKey=()=>textOnly ? "type-print" : "cast-print";
+  material.onBeforeCompile=shader=>{
+    compile(shader);
+    Object.assign(shader.uniforms,{
+      cover,halation,rows,
+      outlineInk:{value:new T.Vector3(...design.portraitRGB)},
+      titleInk:{value:new T.Vector3(...inks.titleRGB)},
+      subInk:{value:new T.Vector3(...inks.subtitleRGB)}
+    });
+    shader.fragmentShader="uniform sampler2D cover,halation; uniform float rows; uniform vec3 outlineInk,titleInk,subInk;\n"+
+      shader.fragmentShader.replace("#include <color_fragment>",`
+        #include <color_fragment>
+        vec3 art=texture2D(cover,crtUv).rgb;
+        vec2 halo=texture2D(halation,crtUv).rg;
+        float raster=cos(6.2831853*(crtUv.y*rows+1.4*lens.x*lens.x));
+        float curtain=smoothstep(.005,.135,crtUv.y)*(1.-.84*smoothstep(.03,.56,halo.r+halo.g));
+        vec3 outlines=outlineInk*art.b*curtain*(1.+.48*coating);
+        vec3 scarlet=titleInk*art.r*(1.+.47*raster+.19*coating);
+        vec3 ivory=subInk*pow(art.g,1.56)*(1.+.095*raster+.12*coating);
+        vec3 bleed=vec3(.31,.034,.021)*halo.r+vec3(.073,.04,.02)*halo.g;
+        #ifdef TITLE_ONLY
+          scarlet=titleInk*art.r*(1.+.52*raster+.21*coating);
+          ivory=subInk*art.g*(1.+.15*raster+.12*coating);
+          bleed=vec3(.25,.009,.005)*halo.r+vec3(.095,.04,.018)*halo.g;
+        #endif
+        diffuseColor.rgb+=lip*(outlines+scarlet+ivory+bleed);
+      `);
+  };
+  return (art,layout,name)=>{
+    const {h}=layout;
+    [cover.value,halation.value]=textOnly ? textSignal(art,layout,name) : castSignal(art,layout);
+    rows.value=textOnly && h>=200 ? 89 : Math.round(h*.815/(h<200 ? 3.2 : 4));
+    return ()=>{ cover.value.dispose(); halation.value.dispose(); };
+  };
+}
+
+// 红蓝版复用早期亮壳的灯位与窗格倒影。只改光和面板，沿用同一块玻璃上的排版。
+function studioRig(scene,blank){
+  const [panel]=workstation(new T.Group(),blank);
+  const shell=panel.root;
+  shell.position.set(0,0,0);
+  shell.rotation.set(0,0,0);
+  scene.add(shell);
+  const glass=shell.getObjectByName("Convex glass");
+  const controls=shell.getObjectByName("CRT controls");
+  fitControls(shell,glass);
+  controls.scale.y=.78;
+  // 面板积灰遮罩按模型名缓存。亮版的按钮更高，使用独立的遮罩。
+  shell.name="CRT studio";
+  const surfaces=roomSurfaces(), mask=surfaces.panelMask(panel);
+  const aged=new Map();
+  shell.traverse(obj=>{
+    const m=obj.material;
+    if(!m?.isMeshStandardMaterial || m.map) return;
+    if(!aged.has(m)) aged.set(m,surfaces.age(m.clone(),"plastic",mask));
+    obj.material=aged.get(m);
+  });
+  scene.add(new T.HemisphereLight(0xffd2b1,0x645454,.046));
+  function light(color,intensity,x,y,z){
+    const source=new T.PointLight(color,intensity,55);
+    source.position.set(x,y,z);
+    scene.add(source);
+  }
+  light(0xff4933,390,-9,2,25);
+  light(0xff5035,275,9,-3,24);
+  light(0xff995e,70,-18,-15,22);
+  light(0x80b9ff,240,25,19,23);
+  light(0xffad67,135,-26,12,22);
+  light(0xff5420,.9,12,controls.position.y,18.8);
+  shell.getObjectByName("Power lamp").material.color.multiplyScalar(2.6);
+  const compile=glass.material.onBeforeCompile;
+  glass.material.onBeforeCompile=shader=>{
+    compile(shader);
+    shader.fragmentShader=shader.fragmentShader.replace("#include <color_fragment>",`
+      {
+        vec2 p=vMapUv-.5;
+        float dust=crtHash(floor(vMapUv*vec2(500.,232.)))-.5;
+        vec3 base=vec3(.022,.003,.0034)*exp(-dot(p,p)*7.)*(1.+dust*.82);
+        vec2 q=vec2(p.x+.20*p.y*p.y-.09*p.y,p.y+.29*p.x);
+        float pane=smoothstep(.22,.32,q.x)*(1.-smoothstep(.46,.5,q.x))*smoothstep(-.20,.33,q.y);
+        pane*=.24+.76*smoothstep(.008,.024,abs(q.x-.396));
+        pane*=.25+.75*smoothstep(.009,.025,abs(q.y-.314));
+        vec2 snow=q*vec2(87.,43.);
+        float flake=step(.935,crtHash(floor(snow)))*(1.-smoothstep(.03,.19,length(fract(snow)-.5)));
+        vec3 windowLight=vec3(.009,.017,.033)*pane*(1.+dust*.65+flake*9.);
+        float rim=smoothstep(.002,.052,min(edge.x,edge.y));
+        diffuseColor.rgb=(base+windowLight)*(.16+.84*rim);
+      }
+      #include <color_fragment>
+    `);
+  };
+  return {glass,fill:1,dispose:()=>surfaces.dispose()};
+}
+
+function nightRig(scene,blank,look){
+  const sky=weatherFor(0);
+  const desk=buildDesk(scene,sky,look);
+  const glass=scene.getObjectByName("Convex glass");
+  fitControls(glass.parent,glass);
+  desk.power(true);
+  desk.glow(new T.Color(0xff6045),design.spill);
+  desk.setLamp(0,false,1);
+  glass.material.map=blank;
+  glass.material.userData.windowLight.value*=design.windowLight;
+  return {
+    glass,fill:Math.min(1,sky.fill*4+sky.lamp*.5),
+    prepare:(renderer,camera)=>desk.prepare(renderer,camera,false,0),
+    dispose(){desk.glass.dispose();desk.dispose();}
+  };
+}
+
+function renderSet(bezel,mode,art){
+  const bright=bezel==="studio";
+  const scene=new T.Scene();
+  const look=bright ? {...design.look,...design.studioLook} : {...design.look};
+  const blank=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  blank.needsUpdate=true;
+  const rig=bright ? studioRig(scene,blank) : nightRig(scene,blank,look);
+  const {glass}=rig, shell=glass.parent;
+  const setCast=art && mountCast(glass.material,mode==="text");
+  const camera=new T.PerspectiveCamera(T.MathUtils.radToDeg(2*Math.atan(gate.h/160)),gate.w/gate.h,.5,6800);
+  camera.position.copy(shell.localToWorld(new T.Vector3(0,glass.position.y,97.72)));
+  shell.getWorldQuaternion(camera.quaternion);
+  camera.updateMatrixWorld();
+  const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});
+  renderer.shadowMap.enabled=!bright;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=!bright;
+  const post=createPost(renderer,look), images={};
+  for(const [name,layout] of Object.entries(layouts)){
+    const {w,h}=layout;
+    // 亮壳保留细网点和清晰的按键，关灯版保持游戏中较粗的网点。
+    const scale=bright ? (name==="small" ? 4 : 2) : 1;
+    look.pixelSize=bright ? 2 : layout.pixel;
+    if(bright) look.bloom=name==="small" ? .25 : .38;
+    const release=setCast && setCast(art,layout,name);
+    renderer.setSize(w*scale,h*scale,false);
+    post.resize(w*scale,h*scale);
+    rig.prepare?.(renderer,camera);
+    // 按整块玻璃解析人物线稿，避免宽幅画面中央的重影。
+    post.draw(scene,camera,1729,art ? .999 : 1,rig.fill,null);
+    const print=scaled(renderer.domElement,w);
+    const canvas=mode==="frame" || mode==="overlay"
+      ? frameLayer(renderer,scene,camera,glass,print,mode==="overlay") : print;
+    canvas.hidden=true;
+    canvas.title="点击或按 S 导出 PNG，按 B 切换边框，按 C 切换内容，按 1 / 2 / 3 切换尺寸";
+    document.querySelector("main").append(canvas);
+    const suffix=bright ? "studio_"+mode : mode==="cast" ? "cast" : "night_"+mode;
+    images[name]={canvas,file:name+"_crt_"+suffix+"_"+w+"x"+h+".png"};
+    release?.();
+  }
+  blank.dispose(); rig.dispose(); post.dispose(); renderer.dispose();
+  return images;
+}
+
+
+const query=new URLSearchParams(location.search);
+const layer=["blank","frame","overlay"].includes(query.get("mode")) ? query.get("mode") : null;
+const contents={cast:"四头像＋文字",title:"四头像＋仙儿",text:"纯文字"};
+const modes=Object.keys(contents);
+const artwork={};
+if(!layer){
+  artwork.cast=await castArtwork();
+  artwork.title={portraits:artwork.cast.portraits,title:artwork.cast.title};
+  artwork.text=await textArtwork();
+}
+const sets=new Map();
+const bezelButton=document.querySelector("#bezel");
+const contentButton=document.querySelector("#content");
+contentButton.hidden=!!layer;
+const keys=Object.keys(layouts);
+let bezel, mode, images;
+const hints=keys.map((key,i)=>{
+  const {w,h}=layouts[key];
+  const hint=document.createElement("span");
+  hint.innerHTML=`<kbd>${i+1}</kbd> ${w} × ${h}`;
+  document.querySelector("#sizes").append(hint);
+  return hint;
+});
+let current;
+function show(key){
+  if(!Object.hasOwn(images,key)) return;
+  current=key;
+  hints.forEach((hint,i)=>{
+    if(keys[i]===key) hint.setAttribute("aria-current","true");
+    else hint.removeAttribute("aria-current");
+  });
+  for(const [name,img] of Object.entries(images)) img.canvas.hidden=name!==key;
+  document.title=images[key].file;
+}
+function exportPNG(key=current){
+  const {canvas,file}=images[key];
+  const link=document.createElement("a");
+  link.download=file;
+  link.href=canvas.toDataURL("image/png");
+  link.click();
+}
+function select(nextBezel,nextMode){
+  const id=nextBezel+"-"+nextMode;
+  if(!sets.has(id)){
+    const result=renderSet(nextBezel,nextMode,artwork[nextMode]);
+    for(const img of Object.values(result)) img.canvas.addEventListener("click",()=>exportPNG());
+    sets.set(id,result);
+  }
+  if(images) images[current].canvas.hidden=true;
+  bezel=nextBezel;
+  mode=nextMode;
+  images=sets.get(id);
+  window.capsule=images;
+  bezelButton.querySelector("strong").textContent=bezel==="studio" ? "红蓝倒影" : "关灯";
+  contentButton.querySelector("strong").textContent=contents[mode] ?? "";
+  show(current);
+}
+function toggleBezel(){ select(bezel==="studio" ? "night" : "studio",mode); }
+function toggleContent(){
+  if(!layer) select(bezel,modes[(modes.indexOf(mode)+1)%modes.length]);
+}
+current=Object.hasOwn(layouts,query.get("size")) ? query.get("size") : "header";
+const preferred=query.get("bezel");
+select(["night","studio"].includes(preferred) ? preferred : layer ? "night" : "studio",
+  layer ?? (modes.includes(query.get("mode")) ? query.get("mode") : "cast"));
+bezelButton.addEventListener("click",toggleBezel);
+contentButton.addEventListener("click",toggleContent);
+window.addEventListener("keydown",e=>{
+  if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if(e.key.toLowerCase()==="b") toggleBezel();
+  if(e.key.toLowerCase()==="c") toggleContent();
+  if(e.key.toLowerCase()==="s") exportPNG();
+  if(/^[1-9]$/.test(e.key)) show(keys[Number(e.key)-1]);
+});
+window.exportPNG=exportPNG;
+</script>
+</body>
+</html>

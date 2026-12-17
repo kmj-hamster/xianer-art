@@ -7,8 +7,8 @@ if ! command -v node >/dev/null 2>&1; then
   read -r -n 1 -p "按任意键关闭"
   exit 1
 fi
-if [ ! -d node_modules ]; then
-  echo "第一次运行，正在安装依赖，请稍等……"
+if [ ! -f node_modules/three/package.json ] || [ ! -x node_modules/.bin/vite ]; then
+  echo "正在安装依赖，请稍等……"
   if ! npm install; then
     echo "安装依赖失败，请把上面的报错截图发给程序。"
     read -r -n 1 -p "按任意键关闭"
