@@ -100,7 +100,7 @@ const app = document.getElementById("app");
 app.innerHTML = `
   <aside class="side">
     <h1>仙儿 · Steam 宣传图</h1>
-    <a class="back" href="./index.html">← 回首页</a>
+    <a class="back" href="./index.html">← 回首页</a>　<a class="back" href="./store.html#upload" target="_blank" rel="noopener">商店预览 ↗</a>
     <div class="sec">尺寸</div>
     <div class="presets">${PRESETS.map((p) => `${p.group ? `<div class="pgroup">${p.group}</div>` : ""}<button data-preset="${p.id}">${p.label}<span>${p.w}×${p.h}</span></button>`).join("")}</div>
     <div class="controls">${CONTROLS.map((c) => {

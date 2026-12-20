@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>搜索结果 · 商店页预览</title>
+  <link rel="stylesheet" href="./src/store/steam.css">
+  <link rel="stylesheet" href="./src/store/catalog.css">
+</head>
+<body class="catalog search-page">
+  <header id="store-header"></header>
+  <div class="page">
+    <div class="store-nav"></div>
+    <main class="content">
+      <div class="test-tools">
+        <span id="dimensions">小胶囊 120 × 45</span>
+        <button id="shuffle">打乱顺序</button>
+        <button id="blind" aria-pressed="false">隐藏名称</button>
+      </div>
+      <div class="crumbs"><a href="./steam2.html">所有产品</a> &gt; 搜索</div>
+      <h1 class="app-name" id="search-title">所有产品</h1>
+      <div class="search-layout">
+        <section>
+          <div class="search-bar">
+            <input id="query" type="search" placeholder="输入搜索词或标签" aria-label="搜索词或标签">
+            <label>排序依据
+              <select id="sort">
+                <option value="default">相关性</option><option value="name">名称</option>
+                <option value="cheap">价格从低到高</option><option value="date">发行日期</option>
+              </select>
+            </label>
+          </div>
+          <p id="count" role="status"></p>
+          <div id="games" class="results"></div>
+        </section>
+        <aside class="filters">
+          <details open><summary>按标签缩小范围</summary><div id="genres"></div></details>
+          <details open><summary>按发行状态筛选</summary>
+            <label><input type="checkbox" id="soon">即将推出</label>
+            <label><input type="checkbox" id="sale">正在特价</label>
+          </details>
+          <button id="clear">清除所有筛选条件</button>
+        </aside>
+      </div>
+    </main>
+    <footer class="foot">商店模拟预览 · 其他游戏及商品信息均为虚构，仅供胶囊图测试。</footer>
+  </div>
+  <dialog id="details" aria-label="游戏信息">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <div id="info"></div>
+  </dialog>
+  <script type="module" src="./src/store/catalog.js"></script>
+</body>
+</html>

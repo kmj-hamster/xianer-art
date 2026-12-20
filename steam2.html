@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>热门即将推出 · 商店页预览</title>
+  <link rel="stylesheet" href="./src/store/steam.css">
+  <link rel="stylesheet" href="./src/store/catalog.css">
+</head>
+<body class="catalog upcoming-page">
+  <header id="store-header"></header>
+  <div class="page">
+    <div class="store-nav"></div>
+    <main class="content">
+      <details id="featured">
+        <summary>精选推荐 <span>主胶囊 616 × 353</span></summary>
+        <a class="feature-link" href="./store.html">
+          <img data-capsule="main" width="616" height="353" alt="仙儿：冬至悬案">
+          <div>
+            <h2>仙儿：冬至悬案</h2>
+            <div class="feature-scenes">
+              <img src="./src/store/media/shot2.jpg" alt="书桌">
+              <img src="./src/store/media/shot3.jpg" alt="沙盘">
+              <img src="./src/store/media/shot4.jpg" alt="录音">
+              <img src="./src/store/media/shot6.jpg" alt="遇害者名单">
+            </div>
+            <strong>即将推出</strong>
+            <div class="keywords"><span>推理</span><span>侦探</span><span>解谜</span></div>
+          </div>
+        </a>
+      </details>
+      <div class="test-tools">
+        <span id="dimensions">小胶囊 184 × 69</span>
+        <button id="shuffle">打乱顺序</button>
+        <button id="blind" aria-pressed="false">隐藏名称</button>
+      </div>
+      <div class="shelf-head">
+        <nav aria-label="商店榜单" id="charts">
+          <button data-chart="new">新品与热门商品</button><button data-chart="top">热销商品</button>
+          <button data-chart="upcoming" aria-pressed="true">热门即将推出</button><button data-chart="sale">优惠</button>
+        </nav>
+        <button id="grid" aria-pressed="false">网格视图</button>
+      </div>
+      <section class="shelf">
+        <div id="games"></div>
+        <aside id="preview" aria-label="游戏预览"></aside>
+      </section>
+    </main>
+    <footer class="foot">商店模拟预览 · 其他游戏及商品信息均为虚构，仅供胶囊图测试。</footer>
+  </div>
+  <dialog id="details" aria-label="游戏信息">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <div id="info"></div>
+  </dialog>
+  <script type="module" src="./src/store/catalog.js"></script>
+</body>
+</html>

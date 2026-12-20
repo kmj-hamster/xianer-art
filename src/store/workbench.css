@@ -1,0 +1,66 @@
+/* 美术工作台独立于下方的商店模拟区域。 */
+.art-tools {
+  --line: #423430;
+  --muted: #b6a59c;
+  --accent: #ff9276;
+  background: #181413;
+  color: #eee3dc;
+  border-bottom: 1px solid var(--line);
+  font: 13px/1.5 system-ui, sans-serif;
+}
+.art-bar, #art-panel { width: min(940px, 100% - 24px); margin: auto; }
+.art-bar, .art-bar nav, .art-drop, .art-status, .art-file { display: flex; align-items: center; }
+.art-bar { min-height: 58px; gap: 18px; }
+.art-bar strong { padding-left: 18px; border-left: 1px solid var(--line); font-size: 15px; }
+.art-bar nav { margin-inline: auto; gap: 4px; }
+.art-bar nav a { padding: 6px 12px; border-radius: 4px; }
+.art-tools a { color: var(--muted); }
+.art-tools a:hover { color: white; }
+.art-bar [aria-current] { color: var(--accent); background: #39231f; }
+#store-header .art-tools button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: #261f1d;
+  color: inherit;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#store-header .art-tools button:hover:enabled { border-color: var(--accent); color: white; }
+#store-header .art-tools button:disabled { opacity: .45; cursor: default; }
+#store-header #art-toggle, #store-header #art-pick { font-weight: 600; }
+#store-header #art-toggle { border-color: #955747; color: var(--accent); }
+#art-count { font-size: 12px; margin-left: 4px; }
+#art-toggle::after { content: " ▾"; }
+#art-toggle[aria-expanded=true]::after { content: " ▴"; }
+#art-panel { padding: 0 0 11px; }
+.art-drop { gap: 12px; padding: 8px 10px; border: 1px dashed #66493d; background: #100e0d; border-radius: 5px; }
+.art-drop, .art-status { color: var(--muted); font-size: 12px; }
+#store-header #art-pick { background: var(--accent); color: #241613; }
+#store-header #art-pick:hover:enabled { background: #ffb199; color: #241613; }
+#art-reset { margin-left: auto; }
+.art-slots { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 10px auto; }
+.art-slot { display: grid; grid-template-columns: 40% minmax(0,1fr); align-items: center; gap: 11px; background: #241e1c; padding: 10px; border-radius: 5px; }
+#store-header button.art-thumb { height: 68px; padding: 0; background: #0f0d0b; overflow: hidden; }
+.art-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.art-slot small { color: var(--muted); font: 12px ui-monospace, monospace; margin-left: 4px; }
+.art-slot a { display: block; font-size: 12px; margin: 3px 0; }
+.art-file { color: #ac9c95; gap: 4px; font-size: 12px; }
+.art-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom .art-file, .art-status .error { color: var(--accent); }
+#store-header .art-file button { padding: 0; margin-left: auto; background: none; border: none; flex: none; text-decoration: underline; }
+.art-status { justify-content: space-between; gap: 8px; }
+.dropping::after {
+  content: "松开鼠标，按尺寸匹配胶囊图";
+  position: fixed; z-index: 50; inset: 12px; pointer-events: none; display: grid; place-items: center;
+  border: 2px dashed #ff9276; background: #180e0ddb; color: white; font-size: 22px;
+}
+@media (max-width: 900px) {
+  .art-bar, .art-drop, .art-status { flex-wrap: wrap; }
+  .art-bar { padding: 10px 0; gap: 6px; }
+  .art-bar strong { padding-left: 6px; }
+  .art-bar nav { order: 1; width: 100%; justify-content: center; }
+  #art-toggle { margin-left: auto; }
+  .art-slots { grid-template-columns: repeat(auto-fit,minmax(270px,1fr)); }
+  .art-drop span { order: 1; }
+}
