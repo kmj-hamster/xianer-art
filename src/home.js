@@ -12,6 +12,7 @@ content.innerHTML = `
     <nav class="home-menu">
       <a href="./room.html">&gt; 3D 分析室</a>
       <a href="./desk-capsule.html">&gt; 3D 桌面胶囊图</a>
+      <a href="./shrine-capsule.html">&gt; 雪野小庙胶囊图</a>
       <a href="./capsule.html">&gt; CRT 胶囊图</a>
       <a href="./steam.html">&gt; Steam 宣传图</a>
       <a href="./store.html#upload">&gt; Steam 商店预览</a>

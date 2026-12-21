@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>雪野小庙胶囊图 · 仙儿</title>
+  <link rel="stylesheet" href="./src/desk-capsule/style.css">
+  <style>
+    input[type="text"] {
+      grid-column: 2 / 4; padding: 6px 8px; font: inherit; color: #ffe7d7;
+      border: 1px solid #4d3c36; border-radius: 4px; background: #100c0b; cursor: text;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="./index.html">← 工作台</a>
+    <h1>雪野小庙胶囊图</h1>
+    <a href="./store.html#upload" target="_blank" rel="noopener">商店预览 ↗</a>
+    <button id="save" disabled aria-keyshortcuts="S">导出 PNG <kbd>S</kbd></button>
+  </header>
+  <main>
+    <section class="preview" aria-label="成图预览">
+      <nav id="sizes" aria-label="胶囊图尺寸"></nav>
+      <div id="stage">
+        <p id="loading" role="status">正在绘制雪野与小庙…</p>
+        <canvas id="print" hidden title="点击图片导出 PNG" aria-label="九九冬至连环案"></canvas>
+      </div>
+      <footer>
+        <span id="file"></span>
+        <button id="zoom" aria-pressed="false">原尺寸</button>
+      </footer>
+    </section>
+    <aside>
+      <div class="tools">
+        <h2>调整当前尺寸</h2>
+        <button id="reset" disabled>恢复默认</button>
+      </div>
+      <p id="status" role="status"></p>
+      <fieldset id="controls" disabled></fieldset>
+    </aside>
+  </main>
+  <script type="module" src="./src/shrine/index.js"></script>
+</body>
+</html>

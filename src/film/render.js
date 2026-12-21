@@ -88,11 +88,12 @@ export class Renderer {
     this.setMode("dither");
   }
 
-  setMode(id) {
+  // CG 默认按世界尺寸取样。宣传图可指定成图尺寸和点距，最右、最下的像素由画布裁切。
+  setMode(id, width = W, height = H, px = MODES[id].px) {
     this.modeId = id;
-    const m = (this.mode = MODES[id]);
-    this.cols = Math.round(W / m.px);
-    this.rows = Math.ceil(H / m.px);
+    this.mode = { ...MODES[id], px };
+    this.cols = Math.ceil(width / px);
+    this.rows = Math.ceil(height / px);
     this.src = makeCanvas(this.cols, this.rows);
     this.small = makeCanvas(this.cols, this.rows);
     this.img = this.small.getContext("2d").createImageData(this.cols, this.rows);

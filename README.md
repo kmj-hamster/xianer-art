@@ -4,7 +4,7 @@
 
 1. 设计 Steam 宣传图（各种尺寸的胶囊图、库图、图标）
 2. 查看和改进游戏里的 CG 画面
-3. 预览 3D 分析室，调整 3D 桌面胶囊图和 CRT 胶囊图并导出 PNG
+3. 预览 3D 分析室，调整 3D 桌面、雪野小庙和 CRT 胶囊图并导出 PNG
 4. 上传胶囊图，在商品详情、搜索结果、热门即将推出三个模拟页面中查看实际排版
 
 首页和 CG 联播带游戏的 CRT 显示器质感（红磷光、扫描线、颗粒、暗角、弧面玻璃），和游戏里看到的一样。
@@ -25,7 +25,7 @@ npm run dev
 
 然后浏览器打开终端里显示的地址（一般是 http://localhost:5173 ）。改了代码保存后，页面会自动刷新。
 
-`npm run build` 会把九个页面打包成静态网页，放在 `dist/` 下，可以直接放到任何网页服务器上。
+`npm run build` 会把十个页面打包成静态网页，放在 `dist/` 下，可以直接放到任何网页服务器上。
 
 ## 工作台入口
 
@@ -34,6 +34,7 @@ npm run dev
 | 首页 | `index.html` → `src/home.js` | 游戏的 CRT 显示器壳子。左下角“质感台”可以叠加试验中的画面效果（发糊、色差、重影、泛光、斑驳、信号故障）和调弧面玻璃的强度。设置存在浏览器里，CG 联播页也会用上。“复制数值”可以把结果发回给程序。 |
 | 3D 分析室 | [room.html](./room.html) | 真实 3D 书桌、台灯、雪景和镜头切换，屏幕内是静态 UI 样张。 |
 | 3D 桌面胶囊图 | [desk-capsule.html](./desk-capsule.html) | 调整桌面机位、灯光、键盘和磷光标题，按 S 下载 PNG。 |
+| 雪野小庙胶囊图 | [shrine-capsule.html](./shrine-capsule.html) | 调整两行像素标题、雪野中的小庙和背光，按 S 下载 PNG。 |
 | CRT 胶囊图 | [capsule.html](./capsule.html) | 直接改 HTML 中的构图和着色参数，按 S 下载 PNG。 |
 | Steam 宣传图 | `steam.html` → `src/steam/` | 左边选尺寸、调文字、边框、特效，右边预览；“导出当前 PNG”导出的就是预览这张图，尺寸正好是 Steam 要求的。 |
 | Steam 商店预览 | [商品详情](./store.html#upload) · [搜索结果](./steam1.html) · [热门即将推出](./steam2.html) | 在三个模拟页面里查看同一套胶囊图。 |
@@ -85,6 +86,14 @@ npm run dev
 - [scene.js](./src/desk-capsule/scene.js) 里的 `layouts` 保存三套机位和排版，`defaults` 给出键盘、灯光和后处理初值。改完默认值后，如果预览仍有本机调整，先恢复默认。
 - **换屏幕内容**时，面板里的“屏幕亮度”只改变发光强度。换头像、改波形或重画整张屏幕，请改 [artwork.js](./src/desk-capsule/artwork.js) 的 `loadArtwork` 和 `drawSignal`。右侧标题由 `printTitle` 单独合成。
 - **备选道具**还有一只蓝边红牡丹搪瓷缸，模型在游戏仓库 `xianer-html/src/room/mug.js`（`enamelMug`）。暂时没找到合适的摆放位置，当前三张图都不放。工作台没有随附这个模型，默认导出无需游戏仓库。
+
+## 雪野小庙胶囊图
+
+从首页进入 **雪野小庙胶囊图**。默认大字「九九冬至」、小字「连环案」。按 **1 / 2 / 3** 切换 [页头 920 × 430](./shrine-capsule.html?size=header)、[主图 1232 × 706](./shrine-capsule.html?size=main)、[小图 462 × 174](./shrine-capsule.html?size=small)。三种构图各自保存文案、标题位置和宽度、副标题比例、行距、小庙位置和大小、暖光、网点和辉光。恢复默认只影响当前尺寸。
+
+点图片或按 **S** 导出当前 PNG。要看上架效果，点击 **商店预览 ↗**，把导出的图拖入预览页面。
+
+小庙来自游戏项目 `xianer-html/tools/capsule.js`。工作台的 [scene.js](./src/shrine/scene.js) 重新绘制雪野、青砖神龛、屋脊积雪和香炉，按取景宽度延展雪地，沿用 CG 的 Bayer 抖动。标题使用 Fusion Pixel 像素字，默认排版与辉光见 [index.js](./src/shrine/index.js)。工作台可独立运行。
 
 ## CRT 胶囊图
 
