@@ -10,6 +10,7 @@ content.innerHTML = `
     <div class="home-sub">SOLSTICE '99</div>
     <div class="home-rule"></div>
     <nav class="home-menu">
+      <a href="./title.html">&gt; 黑底封面</a>
       <a href="./room.html">&gt; 3D 分析室</a>
       <a href="./desk-capsule.html">&gt; 3D 桌面胶囊图</a>
       <a href="./shrine-capsule.html">&gt; 雪野小庙胶囊图</a>

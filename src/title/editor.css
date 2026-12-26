@@ -1,0 +1,27 @@
+/* 主游戏封面按 1712 × 963 居中，画布在其中保持 1664 × 910。 */
+.stage { width: 1712px; height: 963px; --cur-arrow: default; --cur-hand: pointer; }
+.screen { inset: 0; }
+.title-menu { line-height: 1.2; }
+#editor {
+  position: fixed; z-index: 100; top: 14px; right: 14px;
+  box-sizing: border-box; width: 276px; max-height: calc(100vh - 28px); overflow: auto;
+  padding: 15px; background: #130e0df5; color: #f1ddd1;
+  border: 1px solid #744339; box-shadow: 0 8px 30px #0008;
+  font: 14px/1.5 system-ui, sans-serif; accent-color: #f57259;
+}
+#editor :is(header, label, .row, footer) { display: flex; align-items: center; gap: 8px; }
+#editor header { justify-content: space-between; font-size: 16px; }
+#editor fieldset { margin: 14px 0; padding: 6px 0 0; border: 0; border-top: 1px solid #56352f; min-width: 0; }
+#editor legend { padding: 0 8px 0 0; color: #fa967d; }
+#editor label { margin: 6px 0; }
+#editor :is(input:not([type]), select, button) {
+  background: #271918; border: 1px solid #704136; padding: 5px 8px; color: inherit; font: inherit;
+}
+#editor :is(input:not([type=checkbox]), select, .row button, footer button) { flex: 1; min-width: 0; }
+#editor button, #editor select { cursor: pointer; }
+#editor button:hover { border-color: #f57259; }
+#editor input:disabled { opacity: .5; }
+#editor output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+#editor small { display: block; margin: 8px 0; color: #c8aba1; overflow-wrap: anywhere; }
+#editor a { color: #f19982; text-decoration: none; font-size: 13px; }
+#editor #save { background: #9c3d2c; }

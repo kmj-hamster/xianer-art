@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>仙儿 · 黑底封面</title>
+</head>
+<body>
+  <main class="stage">
+    <div class="screen">
+      <div class="crt-layer vignette"></div>
+      <div class="crt-layer glare"></div>
+    </div>
+  </main>
+  <aside id="editor" aria-label="黑底封面控制台">
+    <header>雪夜封面 <button id="hide">H 隐藏 / 显示</button></header>
+    <fieldset>
+      <legend>字标</legend>
+      <label>主标题<input id="title" maxlength="12" autocomplete="off"></label>
+      <label>副标题<input id="subtitle" maxlength="24" placeholder="留空隐藏分隔线" autocomplete="off"></label>
+      <div class="row">
+        <button id="choose">替换字标图</button>
+        <button id="useText">用文字</button>
+        <input type="file" hidden id="file" accept="image/png,image/webp">
+      </div>
+      <small id="source" role="status">可选透明 PNG / WebP，仅本地预览</small>
+      <label>缩放<input id="zoom" type="range" min="25" max="175" value="100"><output></output></label>
+      <label>左右<input id="dx" type="range" min="-140" max="300" value="0"><output></output></label>
+      <label>上下<input id="dy" type="range" min="-160" max="200" value="0"><output></output></label>
+    </fieldset>
+    <fieldset>
+      <legend>菜单预览</legend>
+      <label>平台<select id="platform">
+        <option value="desktop">桌面版</option>
+        <option value="web">网页版</option>
+        <option value="none">隐藏菜单</option>
+      </select></label>
+      <label><input type="checkbox" id="saved">模拟已有存档</label>
+    </fieldset>
+    <footer><button id="reset">还原默认</button><button id="save">导出画布 PNG</button></footer>
+    <small>导出雪景与标题，不含菜单和玻璃特效。<br>编辑文字后按 Esc 退出输入，再按 H 隐藏。</small>
+    <a href="./index.html">← 返回工作台</a>
+  </aside>
+  <script type="module" src="./src/title/index.js"></script>
+</body>
+</html>

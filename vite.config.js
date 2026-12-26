@@ -6,6 +6,6 @@ export default defineConfig({
   build: {
     target: "es2022", // 页面脚本用了顶层 await（等字体载入）
     assetsInlineLimit: 0,
-    rollupOptions: { input: ["index.html", "steam.html", "cg.html", "room.html", "capsule.html", "desk-capsule.html", "shrine-capsule.html", "store.html", "steam1.html", "steam2.html"] },
+    rollupOptions: { input: ["index.html", "steam.html", "cg.html", "title.html", "room.html", "capsule.html", "desk-capsule.html", "shrine-capsule.html", "store.html", "steam1.html", "steam2.html"] },
   },
 });
