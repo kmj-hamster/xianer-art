@@ -1,0 +1,214 @@
+/* 主游戏疑点记录样张，只保留展示用的排版。 */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-body);
+  text-shadow: var(--glow);
+}
+
+.topbar .sys { color: var(--red); }
+.topbar .sys small { color: var(--red-dim); font-family: var(--font-num); font-size: 24px; margin-left: 10px; }
+
+.topbar .sys,
+.topbar .meters {
+  font-family: var(--font-num);
+  font-size: var(--fs-num);
+}
+
+.topbar .meters {
+  display: flex;
+  gap: 28px;
+}
+
+.topbar .meters .dim { color: var(--red-dim); }
+
+.box {
+  border: 2px solid var(--red-faint);
+  padding: 14px 16px;
+}
+
+.box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+  font-size: var(--fs-body);
+  text-shadow: var(--glow);
+}
+
+.box-head .en { font-family: var(--font-num); color: var(--red-dim); }
+
+.modebar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + var(--modebar-gap));
+  height: var(--modebar-h);
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  /* 四个模式标签离左端 36（2026-12-08 由 12 往右挪） */
+  padding-left: 36px;
+  border-top: var(--frame-w, 3px) solid var(--red-dim);
+  box-sizing: border-box;
+}
+.mode-tab,
+.mode-extra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 22px;
+  border: 2px solid var(--red-faint);
+  border-top: none;
+  color: var(--red-dim);
+  font-size: var(--fs-body);
+  white-space: nowrap;
+}
+.mode-tab b,
+.mode-extra b { font-weight: normal; }
+.mode-tab .en,
+.mode-extra .en { font-family: var(--font-num); font-size: 24px; letter-spacing: 1px; }
+.mode-tab { min-width: 200px; justify-content: center; }
+.mode-tab,
+.mode-extra { position: relative; }
+/* 能点的标签和“笔记”“设置”往上多 16 可点（看不见）：玻璃弯曲只弯画面不弯点击位置（ui/crt-warp.js），底边的标签看着比实际高 6～10，点上沿会落空（2026-12-24） */
+.mode-tab:not(.on, .locked)::before,
+.mode-extra:not(.locked)::before { content: ""; position: absolute; inset: -16px 0 100%; }
+/* 看读完的录音时，这一段不被录音框（z-index 10）盖住；首次阅读时照旧压在暗幕下面 */
+.ui:not(.reading):has(.terminal) .modebar { z-index: 10; }
+/* 能点的标签（不是当前所在、也没锁着）都是手形光标，移上去提亮 */
+.mode-tab:not(.on, .locked),
+.mode-extra[data-open-settings],
+.mode-extra[data-open-notes] { cursor: var(--cur-hand); }
+.mode-tab:not(.on, .locked):hover,
+.mode-extra[data-open-settings]:hover,
+.mode-extra[data-open-notes]:hover { border-color: var(--red-dim); color: var(--red); }
+/* 笔记浮窗开着：按钮同当前所在的标签，反色 */
+.mode-extra.notes-btn.on { margin-top: -2px; border-color: var(--red); background: var(--red); color: var(--screen); text-shadow: none; }
+.mode-extra.notes-btn.on .en { color: var(--screen); opacity: 0.7; }
+/* 当前所在：反色（红底、屏幕色字），往上盖住横线 */
+.mode-tab.on {
+  margin-top: calc(-1 * var(--frame-w, 3px));
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--screen);
+  text-shadow: none;
+}
+.mode-tab.on .en { color: var(--screen); opacity: 0.7; }
+/* 未开放：边框照常，只把字压暗 */
+.mode-tab.locked,
+.mode-extra.locked { color: var(--red-faint); }
+/* 案情报告有新开放的页：同原来右侧按钮的闪烁（和 REC、信箱同一节拍） */
+.mode-tab.blink { --blink-edge: var(--red-faint); animation: button-blink 1.2s steps(1) infinite; }
+/* 笔记、设置一起靠右 */
+.mode-extra { margin-left: auto; }
+.mode-extra + .mode-extra { margin-left: 0; }
+
+.page {
+  --modebar-h: 46px;
+  --modebar-gap: -1px;
+  position: absolute;
+  inset: 12px calc(32px + var(--ui-side, 0px)) calc(9px + var(--modebar-h) + var(--modebar-gap));
+  z-index: 10;
+  display: grid;
+  grid-template-rows: 40px 1fr;
+  row-gap: 8px;
+  background: var(--screen);
+}
+.page-main { display: grid; grid-template-columns: 1fr 320px; column-gap: 24px; min-height: 0; padding-top: 16px; }
+/* 左边缘和沙盘的地图框对齐：地图框宽 1305（比这一栏宽 1 像素）、往左挪了 1 像素（.map-wrap），这里也往左挪 1 像素，
+   切换界面时框的左边不跳 */
+.page-frame {
+  margin-left: -1px;
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  border: var(--frame-w, 3px) solid var(--red-dim);
+  border-bottom: none;
+}
+.page-side { display: flex; flex-direction: column; gap: 24px; min-height: 0; }
+/* 框内左上：页码、标题，下面一道横线 */
+.pg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+  border-bottom: 2px solid var(--red-dim);
+}
+.pg-no { font-family: var(--font-num); font-size: 26px; color: var(--red-dim); }
+.pg-title { font-size: var(--fs-title); color: var(--red); text-shadow: var(--glow); }
+.pg-en { font-family: var(--font-num); font-size: 26px; color: var(--red-dim); }
+
+.rc-paper { width: 1180px; max-width: calc(100% - 60px); margin: 0 auto; padding: 22px 0 20px; }
+
+/* 正文与录音对白同字号；行高放宽，填空的下划线不挤到下一行 */
+.rc-text p { margin: 0 0 4px; font-size: calc(var(--fs-body) * 1.25); line-height: 1.8; color: var(--body); }
+
+.rc-result { margin-top: 26px; font-size: calc(var(--fs-body) * 1.25); color: var(--red-hot); text-shadow: var(--glow); }
+.rc-result.done { color: var(--red); }
+/* 符纸页（居中的那篇）：“已归档”“共 x 处不正确”离符近一些，整页连这一行仍一屏放下、不出滚动条 */
+.rc-result.rc-center { text-align: center; margin-top: 12px; }
+
+.rc-item {
+  display: grid;
+  grid-template-columns: 48px 1fr 24px;
+  align-items: center;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--red-faint);
+  font-size: var(--fs-body);
+  color: var(--red-dim);
+  cursor: var(--cur-hand);
+}
+.rc-item:last-child { border-bottom: none; }
+.rc-item:hover { color: var(--red); }
+.rc-item.on { background: var(--red-ghost); color: var(--red); text-shadow: var(--glow); cursor: var(--cur-arrow); }
+/* 未开放的一项点不了：箭头，悬停也不变亮 */
+.rc-item.locked { cursor: var(--cur-arrow); }
+.rc-item.locked:hover { color: var(--red-faint); }
+.rc-item .no { font-family: var(--font-num); font-size: var(--fs-num); }
+.rc-item .ck { color: var(--red-hot); text-align: right; }
+
+.rc-text p.rc-center { text-align: center; }
+.fu {
+  --fu-ch: 1.15em;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 250px;
+  margin: 18px auto 0;
+  padding: 28px 28px 50px;
+  font-size: calc(var(--fs-body) * 1.25);
+  color: var(--body);
+}
+.fu-fixed { color: var(--red); text-shadow: var(--glow); line-height: 1; }
+.fu-end { display: flex; gap: var(--fu-ch); margin-top: 6px; }
+.fu-row { display: flex; justify-content: center; }
+.fu-foot { margin-top: -22px; } /* 符脚往上收，伸进左右两列之间的空处，纸底留白 */
+/* 左右两列靠两边，中间空着 */
+.fu-cols { display: flex; justify-content: space-between; align-self: stretch; padding: 0 8px; }
+.fu-col { display: flex; flex-direction: column; gap: 12px; }
+.fu-slot { display: grid; gap: 2px; }
+.fu-slot.h { grid-auto-flow: column; column-gap: 0.25em; }
+.fu-slot.v { grid-auto-flow: row; }
+.fu-slot.grid { grid-template-columns: repeat(2, var(--fu-ch)); column-gap: 1em; row-gap: 2px; }
+.fu-ch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fu-ch);
+  height: var(--fu-ch);
+  box-sizing: border-box;
+  line-height: 1;
+}
+/* 空着：四个暗色虚线格子；填了：字同填空的亮色，没有格子 */
+.fu-slot:not(.filled) .fu-ch { border: 2px solid var(--red-faint); }
+.fu-slot.filled .fu-ch { color: var(--red-hot); }
+.archived .fu-slot.filled .fu-ch { color: var(--red); }
+
+.mdl-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.mdl-px.dim { fill: var(--red-dim); }
+.mdl-px.faint { fill: var(--red-faint); }

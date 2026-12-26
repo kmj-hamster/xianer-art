@@ -4,115 +4,121 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>仙儿 · 3D 分析室</title>
-  <style>
-    .stage { pointer-events: none }
-    .stage .screen { pointer-events: auto; cursor: default }
-    .page { position: absolute; inset: 24px 34px 18px; display: grid; grid-template-rows: 46px 1fr 50px; gap: 18px; font: 24px var(--font-zh); text-shadow: var(--glow); user-select: none }
-    .page header, .page footer, .page h2 { display:flex; align-items:center; gap: 16px }
-    .page header, .page small { font: 28px var(--font-num) }
-    .page header::before { content:""; background:currentColor; width:28px; height:28px }
-    .page header span,.page h2 small,.page footer span:nth-last-child(2) { margin-left:auto }
-    .page main { display:grid; grid-template-columns: 1fr 314px; grid-template-rows:minmax(0,1fr); min-height:0; gap:24px }
-    .page article,.page aside { border:2px solid; padding:20px 32px }
-    .page h2 { margin:0; font: 36px/1 var(--font-zh); border-bottom:2px solid; padding-bottom:14px }
-    .page p { color:var(--body); margin:24px auto 16px; text-align:center }
-    .page figure { margin:auto; width:218px; border:6px double; text-align:center; padding:14px 0; font:36px/1 var(--font-zh) }
-    .page figure div { display:flex; justify-content:space-evenly; height:304px; margin:10px 0 }
-    .page figure span { writing-mode:vertical-rl; letter-spacing:2px }
-    .page article section { text-align:center; margin-top:18px }
-    .page aside { padding:24px 18px; align-self:start }
-    .page aside h2 { font-size:24px }
-    .page li { list-style:none; padding:16px 12px; border-bottom:1px solid var(--red-low) }
-    .page li::after { content:"√"; float:right }
-    .page li:first-of-type { background:var(--red-ghost) }
-    .page ol { padding:0; margin:18px 0 }
-    .page footer span { border:2px solid; padding:9px 20px; line-height:28px }
-    .page footer span:first-child { background:var(--red); color:var(--screen) }
-    .page footer small { font-size:22px }
-  </style>
 </head>
 <body>
-  <!-- 设计用静态样张。可整段替换，画板为 1712 × 963，壳子负责扫描线和弧面。 -->
-  <template id="sample">
-    <div class="page">
-      <header>TS-2000 <span>FILES 86%</span></header>
-      <main>
-        <article>
-          <h2><small style="margin:0">PAGE 01</small>符纸</h2>
-          <p>这张符纸被供奉于后院胡仙庙中，内容如下</p>
-          <figure>奉<br>胡三太爷
-            <div><span>言必称仙禁呼其名</span><span>一人挡灾全家安宁</span></div>
-            永　镇<br>凶　煞<br>勿　动
-          </figure>
-          <section>已归档</section>
-        </article>
-        <aside>
-          <h2>目录 <small>PAGES</small></h2>
-          <ol>
-            <li>01 符纸</li><li>02 离奇事件</li><li>03 奖章</li><li>04 关家大院</li>
-            <li>05 出马仙术语</li><li>06 关占山（上）</li><li>07 关占山（中）</li><li>08 关占山（下）</li>
-          </ol>
-        </aside>
-      </main>
-      <footer>
-        <span>疑点记录 <small>RECORDS</small></span><span>沙盘模式 <small>SANDBOX</small></span>
-        <span>搜索模式 <small>SEARCH</small></span><span>案情报告 <small>CASE REPORT</small></span>
-        <span>笔记 <small>NOTES</small></span><span>设置 <small>SETTINGS</small></span>
-      </footer>
+  <!-- 主游戏静态样张，保留显示器的玻璃和余边。 -->
+  <div class="stage" id="stage">
+    <div class="screen">
+      <div class="screen-content" id="sample">
+    <div class="records page">
+    <div class="topbar">
+      <div class="sys">■ TS-2000</div>
+      <div class="meters">
+        <span><span class="dim">FILES</span> 86%</span>
+      </div>
     </div>
-  </template>
-  <script type="module">
-    import { mountShell } from "./src/shell/shell.js";
-    import { openRoom } from "./src/room/index.js";
-    import { SCREEN_H } from "./src/shell/crt-warp.js";
-
-    const params = new URLSearchParams(location.search);
-    const sky = Number(params.get("sky"));
-    const {stage,content} = mountShell();
-    content.append(document.getElementById("sample").content.cloneNode(true));
-    const root = document.documentElement;
-    const room = await openRoom(Number.isInteger(sky) && sky >= 0 && sky <= 5 ? sky : 0, {
-      lampOn: params.get("lamp") !== "off"
-    });
-    function fit() {
-      const r = room.rect();
-      stage.style.setProperty("--fit", r.height / SCREEN_H);
-      stage.style.left = (r.left + r.width / 2) + "px";
-      stage.style.top = (r.top + r.height / 2) + "px";
-    }
-    window.addEventListener("resize", fit);
-    fit();
-    function returnToDesk() {
-      return new Promise(resolve => {
-        const listeners = new AbortController();
-        function leave() {
-          listeners.abort();
-          resolve();
-        }
-        window.addEventListener("click", e => {
-          if (!e.target.closest(".screen")) leave();
-        }, {signal: listeners.signal});
-        window.addEventListener("keydown", e => {
-          if (e.key === "Escape" && !e.repeat) leave();
-        }, {signal: listeners.signal});
-      });
-    }
-    window.addEventListener("keydown", e => {
-      if (!e.repeat && room.shot === "desk" && /^[1-6]$/.test(e.key)) room.setProgress(Number(e.key)-1);
-    });
-    async function preview() {
-      while (await room.wait()) {
-        await room.focus();
-        fit();
-        root.dataset.seat = "screen";
-        root.dataset.leave = "";
-        await returnToDesk();
-        delete root.dataset.leave;
-        root.dataset.seat = "desk";
-        await room.leave();
-      }
-    }
-    preview();
-  </script>
+      <div class="page-main">
+        <div class="page-frame">
+          <div class="rc-paper archived">
+            <div class="pg-head"><span class="pg-no">PAGE 01</span><span class="pg-title rc-title">符纸</span></div>
+            <div class="rc-text"><p class="rc-center">这张符纸被供奉于后院胡仙庙中，内容如下</p>
+    <div class="fu"><span data-talisman></span>
+      <div class="fu-fixed">奉</div>
+      <div class="fu-row"><span class="fu-slot h filled"><span class="fu-ch">胡</span><span class="fu-ch">三</span><span class="fu-ch">太</span><span class="fu-ch">爷</span></span></div>
+      <div class="fu-cols">
+        <div class="fu-col"><span class="fu-slot v filled"><span class="fu-ch">言</span><span class="fu-ch">必</span><span class="fu-ch">称</span><span class="fu-ch">仙</span></span><span class="fu-slot v filled"><span class="fu-ch">禁</span><span class="fu-ch">呼</span><span class="fu-ch">其</span><span class="fu-ch">名</span></span></div>
+        <div class="fu-col"><span class="fu-slot v filled"><span class="fu-ch">一</span><span class="fu-ch">人</span><span class="fu-ch">挡</span><span class="fu-ch">灾</span></span><span class="fu-slot v filled"><span class="fu-ch">全</span><span class="fu-ch">家</span><span class="fu-ch">安</span><span class="fu-ch">宁</span></span></div>
+      </div>
+      <div class="fu-row fu-foot"><span class="fu-slot grid filled"><span class="fu-ch">永</span><span class="fu-ch">镇</span><span class="fu-ch">凶</span><span class="fu-ch">煞</span></span></div>
+      <div class="fu-fixed fu-end"><span>勿</span><span>动</span></div>
+    </div></div>
+            <div class="rc-result done rc-center">已归档</div>
+          </div>
+        </div>
+    <div class="page-side">
+      <div class="box rc-list">
+        <div class="box-head"><span>目录</span><span class="en">PAGES</span></div>
+      <div class="rc-item on done">
+        <span class="no">01</span><span class="tt">符纸</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">02</span><span class="tt">离奇事件</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">03</span><span class="tt">三个年轻人</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">04</span><span class="tt">锦旗</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">05</span><span class="tt">奖章</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">06</span><span class="tt">关家大院</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">07</span><span class="tt">出马仙术语</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">08</span><span class="tt">关占山（上）</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">09</span><span class="tt">关占山（中）</span><span class="ck">√</span>
+      </div>
+      <div class="rc-item done">
+        <span class="no">10</span><span class="tt">关占山（下）</span><span class="ck">√</span>
+      </div>
+      </div>
+    </div>
+      </div>
+    <div class="modebar">
+      <div class="mode-tab on" aria-current="page"><b>疑点记录</b><span class="en">RECORDS</span></div>
+      <div class="mode-tab"><b>搜索模式</b><span class="en">SEARCH</span></div>
+      <div class="mode-tab"><b>沙盘模式</b><span class="en">SANDBOX</span></div>
+      <div class="mode-tab"><b>案情报告</b><span class="en">CASE REPORT</span></div>
+      <div class="mode-extra notes-btn"><b>笔记</b><span class="en">NOTES</span></div>
+      <div class="mode-extra"><b>设置</b><span class="en">SETTINGS</span></div>
+    </div>
+    </div>
+      </div>
+      <div class="crt-layer crt-lift"></div>
+      <div class="crt-layer crt-grain"><i></i></div>
+      <div class="crt-layer scanlines"></div>
+      <div class="crt-layer vignette"></div>
+      <div class="crt-layer glare"></div>
+    </div>
+    <div class="crt-edge" aria-hidden="true">
+      <div class="crt-edge-dim"></div>
+      <div class="crt-layer crt-grain"><i></i></div>
+      <div class="crt-layer scanlines"></div>
+      <div class="crt-layer vignette"></div>
+      <div class="crt-layer glare"></div>
+    </div>
+    <div class="crt-sweep" aria-hidden="true">
+      <div class="crt-layer refresh"></div>
+    </div>
+  </div>
+  <aside id="console" aria-label="分析室控制台">
+    <header>分析室控制台<button id="hide">H 隐藏 / 显示</button></header>
+    <fieldset disabled>
+      <h2>天光 <small>1 – 6</small></h2>
+      <div class="choices" id="skies"></div>
+      <h2>供电与主机</h2>
+      <div class="choices">
+        <button data-power="ready">正常运行</button>
+        <button data-power="start">开局</button>
+        <button data-power="off">停电</button>
+        <button data-power="return">来电</button>
+      </div>
+      <h2>场景 <small>L 切换台灯</small></h2>
+      <div class="choices">
+        <button id="lamp">台灯</button>
+        <button id="paper">查看稿纸</button>
+        <button id="view">聚焦屏幕</button>
+      </div>
+    </fieldset>
+    <output aria-live="polite">正在载入分析室…</output>
+  </aside>
+  <script type="module" src="./src/room/preview.js"></script>
 </body>
 </html>

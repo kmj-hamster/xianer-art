@@ -17,6 +17,9 @@ export function grainDataUrl(random = Math.random) {
 }
 
 export function installGrain(root = document) {
-  const tile = root.querySelector(".crt-grain > i");
-  if (tile) tile.style.backgroundImage = `url(${grainDataUrl()})`;
+  // 曲面画面和玻璃余边共用同一张颗粒图。
+  const tiles = root.querySelectorAll(".crt-grain > i");
+  if (!tiles.length) return;
+  const image = `url(${grainDataUrl()})`;
+  for (const tile of tiles) tile.style.backgroundImage = image;
 }

@@ -1,0 +1,40 @@
+.stage { --screen-top: calc((1030px - 963px) / 2); pointer-events: none; }
+.screen { user-select: none; }
+.screen-content { pointer-events: none; }
+.crt-edge {display:none}
+.crt-sweep {
+  position: absolute;
+  inset: var(--screen-top) 24px;
+  z-index: 53;
+  overflow: hidden;
+  pointer-events: none;
+}
+.crt-sweep .refresh { top: var(--sweep-offset, 0px); }
+
+.power-cut { position:absolute; inset:0; z-index:46; background:var(--screen); }
+.pc-boot { position: absolute; inset: 0; display: none; background: var(--screen); padding: 90px 120px; box-sizing: border-box;
+  font-family: var(--font-num); font-size: 46px; line-height: 1.35; color: var(--red); text-shadow: var(--glow); white-space: pre; }
+.pc-boot.on { display: block; }
+/* 自检底色延伸到玻璃内唇，铺在原有的颗粒、扫描线后面。只柔化画面边缘，文字保持原位。 */
+:root[data-seat="screen"]:not([data-compact], [data-crt="off"]) .stage:has(.pc-boot.on)::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  inset: calc(var(--screen-top) - 12px) 5px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse, #170b09 55%, #100807 78%, #080403);
+  box-shadow: inset 0 0 10px #080202;
+  opacity: var(--boot-cover, 1);
+}
+/* 暗幕和自检都只在余边覆盖的范围内柔化，避免弯曲后的画面留下硬切线。 */
+:root[data-seat="screen"]:not([data-compact], [data-crt="off"]) .screen:has(> .power-cut > .pc-boot.on),
+:root[data-seat="screen"]:not([data-compact], [data-crt="off"]) .screen:has(.overlay, .read-block, .pause:not([hidden]), .verify, .reveal-dim.on):not(:has(> .power-cut, > .film.on.scene)) {
+  --edge: rgb(0 0 0 / calc(1 - var(--boot-cover, 1)));
+  mask-image: linear-gradient(to right, var(--edge) 10px, black 24px, black calc(100% - 24px), var(--edge) calc(100% - 10px)),
+              linear-gradient(to bottom, var(--edge) 6px, black 15px, black calc(100% - 15px), var(--edge) calc(100% - 6px));
+  mask-composite: intersect;
+}
+.pc-lines > div { min-height: 1.35em; }
+.pc-cursor { animation: pc-blink 1s steps(1) infinite; }
+@keyframes pc-blink { 50% { opacity: 0; } }

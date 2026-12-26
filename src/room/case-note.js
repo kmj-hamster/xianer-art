@@ -56,6 +56,21 @@ function print(c,pulp) {
       c.fill();
     }
   }
+  // Short strands of unbleached pulp, fixed in the stock beneath the rules and ink.
+  c.save();
+  c.lineCap="round";
+  for(let i=0;i<4600;i++) {
+    const x=rand()*W, y=rand()*H, angle=rand()*Math.PI;
+    const length=.7+rand()**3*8;
+    const dx=Math.cos(angle)*length, dy=Math.sin(angle)*length*.72;
+    c.strokeStyle=rand()<.7?"#433c2e30":"#fffbe7a0";
+    c.lineWidth=.4+rand()*.85;
+    c.beginPath();
+    c.moveTo(x,y);
+    c.quadraticCurveTo(x+.5*dx-.14*dy,y+.5*dy+.14*dx,x+dx,y+dy);
+    c.stroke();
+  }
+  c.restore();
   c.fillStyle="#a6372ab8";
   c.font='34px "Letter Head Song", SimSun, serif';
   c.letterSpacing="10px";
@@ -98,11 +113,11 @@ function print(c,pulp) {
 export function caseNote(desk) {
   const group=new T.Group();
   const {mesh,shape}=manuscript(W,H);
-  shape(0,true,false);
+  shape(true,false);
   const paper=mesh.material;
   paper.map=texture(W*2,H*2,c=>print(c,paper.bumpMap.image));
   paper.color.set(0xffffff);
-  paper.bumpScale=.012;
+  paper.bumpScale=1.35;
   // The desk's shadow map is static. Fade a local contact shadow instead
   // of leaving a baked silhouette when the player lifts the page.
   mesh.castShadow=false;
@@ -116,7 +131,7 @@ export function caseNote(desk) {
   const rest=mesh.position.clone(), flat=mesh.quaternion.clone();
   const distance=H*SCALE/(2*.91*Math.tan(T.MathUtils.degToRad(desk.fov/2)));
   const inHand=new T.Vector3(0,0,-distance).applyQuaternion(desk.quaternion).add(desk.position);
-  const shade=new T.Mesh(new T.PlaneGeometry(8,5),
+  const shade=new T.Mesh(new T.PlaneGeometry(12,6),
     new T.MeshBasicMaterial({color:0x070505,transparent:true,depthWrite:false}));
   shade.position.copy(desk.position).add(new T.Vector3(0,0,-4).applyQuaternion(desk.quaternion));
   shade.quaternion.copy(desk.quaternion);
@@ -127,14 +142,23 @@ export function caseNote(desk) {
   group.add(mesh,shadow,shade);
 
   // Expose the paper for reading without relighting the rest of the room.
-  const lift={value:0}, lamp={value:0};
+  const lift={value:0}, lamp={value:0}, highlight={value:0};
   paper.onBeforeCompile=shader=>{
     shader.uniforms.lift=lift;
     shader.uniforms.lamp=lamp;
-    shader.fragmentShader="uniform float lift,lamp;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
-      float softLight=.78-.21*distance(vMapUv,vec2(.68,.78));
-      vec3 paperLight=vec3(.76,.79,.84)+lamp*vec3(.29,.18,.055)*(.62+.38*vMapUv.x);
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb*softLight*paperLight,lift);
+    shader.uniforms.highlight=highlight;
+    shader.fragmentShader="uniform float lift,lamp,highlight;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      // Cool the yellow stock in hand. A little amber remains on the lamp side.
+      float softLight=1.-.23*distance(vMapUv,vec2(.68,.78));
+      vec3 paperLight=vec3(.315,.408,.74)+lamp*vec3(.134,.076,.02)*(.55+.45*vMapUv.x);
+      // The reading light replaces the room lighting, so keep the relief of
+      // the pulp and the folded edge in that light too. Grain follows the page.
+      float pulp=texture2D(bumpMap,vBumpMapUv).r-.5;
+      float relief=clamp(1.+3.*pulp+dot(normal.xy,vec2(.46,.28)),.64,1.3);
+      // Fall off towards the far corners, preserving the ink and paper grain.
+      float falloff=1.-smoothstep(.08,.86,distance(vMapUv,vec2(.64,.52)));
+      outgoingLight+=diffuseColor.rgb*vec3(1.,.86,.65)*highlight*(.3+.7*falloff);
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*softLight*paperLight*relief,lift);
       #include <opaque_fragment>`);
   };
   function pose(t) {
@@ -146,5 +170,5 @@ export function caseNote(desk) {
     shade.material.opacity=.74*t;
     lift.value=t;
   }
-  return {group,mesh,pose,lamp};
+  return {group,mesh,pose,lamp,highlight};
 }

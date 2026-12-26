@@ -1,5 +1,5 @@
 import * as T from "three";
-import { LAMP_OFF, LAMP_ON, box, group, keyboard, lamp, plane, tube, workstation } from "./computer.js";
+import { LAMP_OFF, LAMP_ON, box, group, keyboard, plane, tube, workstation } from "./computer.js";
 import { computerPlastic, dark, mat, steel, texture } from "./materials.js";
 import { roomSurfaces } from "./surface.js";
 import { taskLamp } from "./task-lamp.js";
@@ -105,11 +105,11 @@ function frost(w,h) {
   return film;
 }
 
-export function buildDesk(scene,sky,look) {
+export function buildDesk(scene,initialSky,look,workstationOptions) {
   const desk=group(scene,"桌面");
   tabletop(desk);
   const screen=monitor();
-  const panels=workstation(desk,screen);
+  const panels=workstation(desk,screen,workstationOptions);
   keyboard(desk);
   const glass=desk.getObjectByName("Convex glass");
   const surfaces=roomSurfaces();
@@ -130,9 +130,13 @@ export function buildDesk(scene,sky,look) {
   const green=surfaces.age(mat(0x465340,null,.7),"paint");
   const plaster=surfaces.age(mat(0x9c9a88,null,.96),"plaster");
   const frame=surfaces.age(mat(0x555247,null,.73),"paint");
-  box(scene,green,-42,-7,-44,192,84,4);
-  box(scene,plaster,-42,84,-44,192,98,4);
-  box(scene,green,-42,34.6,-41.8,192,1,.4);
+  // Extended wall, wainscot and desk pedestal visible beyond the old 16:9 crop.
+  box(scene,green,-96,-19,-44,300,108,4);
+  box(scene,plaster,-96,84,-44,300,98,4);
+  box(scene,green,-96,34.6,-41.8,300,1,.4);
+  box(scene,frame,-96,-69,-41,300,8,2);
+  box(scene,dark,-96,-75,54,300,4,200);
+  box(desk,mat(0x301e14),-38,-38,-6,26,68,62,.3,1);
   const win=group(scene,"窗",54,0,0,-Math.PI/2);
   box(win,green,50,-17,0,200,56,6);
   box(win,frame,50,12,1,200,3,10,.09,1);
@@ -152,29 +156,25 @@ export function buildDesk(scene,sky,look) {
   }
   box(win,steel,14,34,4,2.6,10,1,.4);
   box(win,dark,14,35,5,1.5,6,1.4,.4);
-  const pane=winterPane(sky,frost(512,608),look);
+  const pane=winterPane(frost(512,608),look);
   plane(win,pane.material,-14,47.5,0,54,65);
+  plane(win,pane.material,54,47.5,0,82,65);
   const pipe=mat(0xb7a886);
   for(let i=0;i<13;i++) box(win,pipe,44+5*i,-14,7,3.8,42,9,1.8);
   tube(win,pipe,1.7,[[4,7,7],[33,7,7],[40,6,7],[46,3,7]]);
   // Desaturate diffuse bounce. Only the window-facing edges catch blue.
-  const ambient=new T.HemisphereLight(0x999792,0x393330,sky.fill);
+  const ambient=new T.HemisphereLight();
   // Snow reflected through the broad right pane. Unlike direct light this
   // reaches into the shade behind the monitor. No warm ceiling light at dawn.
-  const morning=sky.dawn**1.5;
-  ambient.color.lerp(new T.Color(0x98b4c5),morning);
-  ambient.groundColor.lerp(new T.Color(0x485760),morning);
-  const skyBounce=620*morning;
-  const skylight=new T.PointLight(0x91c5ef,skyBounce,109);
+  let sky, skyBounce;
+  const skylight=new T.PointLight(0x91c5ef,0,109);
   skylight.position.set(43,36,11);
   scene.add(skylight);
-  const side=new T.DirectionalLight(sky.light,sky.intensity);
-  // At night, skim across the keys and mouse through the clear part of the pane.
-  side.position.set(100,42,14).lerp(new T.Vector3(100,62,-16),Math.min(1,sky.lamp*3));
+  const side=new T.DirectionalLight();
   side.castShadow=true;
   Object.assign(side.shadow.camera,{left:-95,right:95,top:85,bottom:-85,near:1,far:250});
   side.shadow.mapSize.set(1024,1024); side.shadow.normalBias=.12; side.shadow.bias=-.0003;
-  const overhead=new T.PointLight(0xffebc7,sky.ceiling,190);
+  const overhead=new T.PointLight(0xffebc7,0,190);
   overhead.position.set(-42,83,44);
   // Keep the tube's spill near the housing and keys. The falloff radius
   // also sets the far plane for the cached shadows, so keep it fixed.
@@ -189,24 +189,47 @@ export function buildDesk(scene,sky,look) {
   // Weak spill from the lit room behind the typist catches the worn front edge.
   const bounce=new T.PointLight(0xffdfbc,0,77);
   bounce.position.set(-27,23,53);
-  // The monitor's power lamp. While the power is out a small glow around it
-  // lets it read from the desk when it blinks.
+  // The tower blinks both at startup and when power returns.
   scene.updateMatrixWorld(true);
-  const led=scene.getObjectByName("Power lamp");
+  const towerLed=scene.getObjectByName("Tower lamp");
+  const keyboardLed=scene.getObjectByName("Keyboard lamp");
   const halo=new T.PointLight(LAMP_ON,0,7,2);
-  halo.position.copy(led.getWorldPosition(new T.Vector3())).add(new T.Vector3(0,.4,1.6));
+  towerLed.getWorldPosition(halo.position).add(new T.Vector3(0,.4,1.6));
   scene.add(ambient,side,overhead,...phosphor,bounce,halo);
   const face=glass.material.userData;
-  let powered=true, lit=1;
+  let powered=true, computerOn=true, lit=1;
   function spill() {
-    for(const source of phosphor) source.intensity=powered?238*lit:0;
+    for(const source of phosphor) source.intensity=face.power.value*238*lit;
   }
   function setLamp(level,on,wide){
     const output=powered ? level : 0;
+    // Keep the rim legible in close-up, following the fading ceiling light.
+    // At dawn suppress the right-hand window reflection early in the fade.
+    const nightShade=powered ? .18+Math.min(.4,sky.ceiling*.003) : 0;
+    const dawn=Math.min(1,sky.dawn*2);
+    surfaces.bezelShade.value=(1-wide)*T.MathUtils.lerp(nightShade,1,1-(1-dawn)**3);
     // A little bounced lamplight keeps the paper and far keys visible.
     bounce.intensity=powered ? sky.ceiling*.22+20*wide+85*level : 0;
-    readingLamp.light(output,on,powered ? lit : 0);
+    readingLamp.light(output,on,face.power.value*lit);
     face.taskLight.value=output*wide;
+  }
+  // Only the window light changes direction. Keep the fixed lamps' cached
+  // shadows and the computer's current power/boot state across stages.
+  function setWeather(next) {
+    sky=next;
+    pane.setWeather(sky);
+    const morning=sky.dawn**1.5;
+    ambient.color.setHex(0x999792).lerp(new T.Color(0x98b4c5),morning);
+    ambient.groundColor.setHex(0x393330).lerp(new T.Color(0x485760),morning);
+    skyBounce=620*morning;
+    skylight.intensity=skyBounce;
+    side.color.set(sky.light);
+    const position=new T.Vector3(100,42,14).lerp(new T.Vector3(100,62,-16),Math.min(1,sky.lamp*3));
+    if(!side.position.equals(position)){
+      side.position.copy(position);
+      side.shadow.needsUpdate=true;
+    }
+    roomLight();
   }
   function morningLight(k) {
     // The sill catches light first, then the diffuse patch spreads indoors.
@@ -219,21 +242,33 @@ export function buildDesk(scene,sky,look) {
   // lamps go out; only the light from the window is left.
   function power(on) {
     powered=on;
-    face.power.value=on?1:0;
-    spill();
+    computer(computerOn);
+    roomLight();
+  }
+  function roomLight() {
     // Lose the surrounding building's spill at night. The streetlamp stays
     // visible, and shutting down at dawn doesn't dim the daylight.
-    const blackout=!on && sky.lamp>0;
+    const blackout=!powered && sky.lamp>0;
     ambient.intensity=sky.fill*(blackout ? .37 : 1);
     side.intensity=sky.intensity*(blackout ? .76 : 1);
     face.windowLight.value=Math.min(1,side.intensity*2);
-    overhead.intensity=on?sky.ceiling:0;
-    lamp.color.setHex(on?LAMP_ON:LAMP_OFF);
-    light(on);
+    overhead.intensity=powered?sky.ceiling:0;
   }
-  function light(on) {
-    led.material.color.setHex(on?LAMP_ON:LAMP_OFF);
-    halo.intensity=on&&!powered?3.5:0;
+  function computer(on) {
+    computerOn=on;
+    const active=powered && on;
+    face.power.value=Number(active);
+    spill();
+    peripheralLeds(active);
+    towerLed.material.color.setHex(active?LAMP_ON:LAMP_OFF);
+    halo.intensity=0;
+  }
+  function peripheralLeds(on) {
+    keyboardLed.material.color.setHex(powered && computerOn && on ? LAMP_ON : LAMP_OFF);
+  }
+  function towerBlink(on) {
+    towerLed.material.color.setHex(on?LAMP_ON:LAMP_OFF);
+    halo.intensity=on?5:0;
   }
   // The light the picture casts: colour, and level 1 for the standby page.
   function glow(color,level) {
@@ -243,8 +278,10 @@ export function buildDesk(scene,sky,look) {
   }
   function prepare(renderer,camera,visible,time) {
     surfaces.strength.value=look.wear;
-    if(visible) pane.prepare(renderer,camera,powered?lit:0,time);
+    if(side.shadow.needsUpdate) renderer.shadowMap.needsUpdate=true;
+    if(visible) pane.prepare(renderer,camera,face.power.value*lit,time);
   }
   function dispose(){pane.dispose();surfaces.dispose();}
-  return {prepare,dispose,glass:screen,power,light,glow,setLamp,morningLight,lampBody:readingLamp.body};
+  setWeather(initialSky);
+  return {prepare,dispose,glass:screen,power,computer,peripheralLeds,towerBlink,glow,setLamp,setWeather,morningLight,lampBody:readingLamp.body};
 }

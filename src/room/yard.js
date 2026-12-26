@@ -1,6 +1,6 @@
 import * as T from "three";
 import { drum, mesh, tube } from "./computer.js";
-import { snowTimeAt } from "./night.js";
+import { MAX_FLAKES, snowTimeAt } from "./night.js";
 
 // World centimetres. The street is below the desk, several metres beyond the pane.
 // Everything outdoors uses the same fog colour, snow light and lamp position.
@@ -128,9 +128,11 @@ function street(parent,uniforms) {
 
 // A wedge of air outside the window. The pane softens these small square
 // flakes, like the one- and two-cell flecks in the title sequence.
-function snowfall(parent,uniforms,sky) {
+function snowfall(parent,uniforms) {
   const geo=new T.BufferGeometry();
-  const seeds=new Float32Array(sky.flakes*3);
+  // The newly visible second window needs its own flakes at the same density.
+  const capacity=MAX_FLAKES*3; // up to 2.45 times the original cone at 32:9
+  const seeds=new Float32Array(capacity*3);
   let seed=241299;
   for (let i=0;i<seeds.length;i++) seeds[i]=(seed=seed*16807%2147483647)/2147483647;
   geo.setAttribute("position",new T.BufferAttribute(seeds,3));
@@ -138,7 +140,7 @@ function snowfall(parent,uniforms,sky) {
     uniforms, transparent:true, depthWrite:false,
     vertexShader:`
       uniform vec3 bulb;
-      uniform float snowTime, wind, power, pixelSize, visibility;
+      uniform float snowTime, fallTime, wind, power, pixelSize, visibility, driftWidth;
       uniform vec2 viewport;
       varying float alpha;
       void main(){
@@ -149,8 +151,8 @@ function snowfall(parent,uniforms,sky) {
         float phase=seed+snowTime*rate;
         float gust=sin(snowTime*.38)+.38*sin(snowTime*.83);
         float dx=wind*(snowTime*18.+gust*12.)+sin(phase)*3.5;
-        float x=z*(.37+.43*fract(position.x+dx/(.43*z)));
-        float fall=fract(position.y+(snowTime*speed+1.6*cos(phase))/(.49*z));
+        float x=z*(.37+driftWidth*fract(position.x+dx/(driftWidth*z)));
+        float fall=fract(position.y+(fallTime*speed+1.6*cos(phase))/(.49*z));
         float y=33.+z*(.23-.49*fall);
         vec3 p=vec3(x,y,87.5-z);
         vec3 offset=p-bulb;
@@ -183,26 +185,46 @@ function snowfall(parent,uniforms,sky) {
   flakes.frustumCulled=false;
   flakes.renderOrder=1;
   parent.add(flakes);
+  return geo;
 }
 
-export function yard(scene,sky) {
+export function yard(scene) {
   const outside=new T.Group();
   scene.add(outside);
-  const srgb=hex=>new T.Color(hex).convertLinearToSRGB();
   const uniforms={
-    bulb:{value:bulb}, power:{value:sky.lamp}, night:{value:srgb(sky.zenith)},
-    snow:{value:srgb(sky.snow)}, mist:{value:srgb(sky.mist)},
-    visibility:{value:Math.min(1,sky.intensity*3+sky.lamp*.72)},
-    time:{value:0}, snowTime:{value:0}, wind:{value:sky.wind},
+    bulb:{value:bulb}, power:{value:0}, night:{value:new T.Color()},
+    snow:{value:new T.Color()}, mist:{value:new T.Color()},
+    visibility:{value:0}, driftWidth:{value:.43},
+    time:{value:0}, snowTime:{value:0}, fallTime:{value:0}, wind:{value:0},
     viewport:{value:new T.Vector2()}, pixelSize:{value:1},
   };
   street(outside,uniforms);
-  snowfall(outside,uniforms,sky);
+  const snow=snowfall(outside,uniforms);
+  let fallSpeed=1, flakes=0;
   outside.traverse(obj=>{obj.castShadow=false;obj.receiveShadow=false;});
-  return (time,width,height,pixelSize)=>{
+  function setWeather(sky) {
+    uniforms.power.value=sky.lamp;
+    uniforms.night.value.set(sky.zenith).convertLinearToSRGB();
+    uniforms.snow.value.set(sky.snow).convertLinearToSRGB();
+    uniforms.mist.value.set(sky.mist).convertLinearToSRGB();
+    // Keep the blizzard visible against the dark yard even with the streetlight off.
+    uniforms.visibility.value=sky.snowVisibility;
+    uniforms.wind.value=sky.wind;
+    fallSpeed=sky.fallSpeed;
+    flakes=sky.flakes;
+  }
+  function updateSnow(time,width,height,pixelSize,aspect) {
+    // Original cone spans x/z = .37 ... .80. Only extend its outer edge.
+    const span=Math.max(.43,aspect*.4-.37);
+    uniforms.driftWidth.value=span;
+    snow.setDrawRange(0,Math.round(flakes*span/.43));
     uniforms.time.value=time;
-    uniforms.snowTime.value=snowTimeAt(time);
+    // Scale only new steps so changing speed never jumps the flakes or shifts the gusts.
+    const step=snowTimeAt(time);
+    uniforms.fallTime.value+=(step-uniforms.snowTime.value)*fallSpeed;
+    uniforms.snowTime.value=step;
     uniforms.viewport.value.set(width,height);
     uniforms.pixelSize.value=pixelSize;
-  };
+  }
+  return {setWeather,updateSnow};
 }

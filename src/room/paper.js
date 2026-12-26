@@ -50,7 +50,7 @@ function stock() {
 export function manuscript(width, height) {
   const nx = width/STEP, ny = height/STEP;
   const geo = new T.PlaneGeometry(width, height, nx, ny);
-  const { position, uv } = geo.attributes;
+  const { position } = geo.attributes;
   const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3);
   geo.setAttribute("color", color);
   // Put a grid diagonal on each crease, so neither fold cuts a triangle.
@@ -65,11 +65,10 @@ export function manuscript(width, height) {
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.material.shadowSide = T.DoubleSide;
 
-  function shape(page, left, right) {
-    const phase = page*2.73;
+  // Keep the same sheet and PlaneGeometry UVs. Only the navigation corners turn.
+  function shape(left, right) {
     for (let k = 0; k < position.count; k++) {
       let x = (k%(nx+1))*STEP, y = Math.floor(k/(nx+1))*STEP;
-      uv.setXY(k, (page & 1) ? 1-x/width : x/width, (page & 2) ? y/height : 1-y/height);
       const side = x < width/2 ? 1 : -1;
       const edge = Math.min(x, width-x), bottom = height-y;
       const fold = (side === 1 ? left : right) ? Math.max(0,CORNER-edge-bottom) : 0;
@@ -79,14 +78,14 @@ export function manuscript(width, height) {
       y -= turn;
       const dx = Math.min(x,width-x), dy = Math.min(y,height-y);
       const u = exp(-dx/29), v = exp(-dy/34);
-      const curl = u*(3.4+2.5*sin(y*.036+phase)+.7*cos(y*.095)) +
-        v*(3.9+2.8*cos(x*.023+phase)+.75*sin(x*.081));
-      const wave = sin(.017*x+.008*y+phase)*cos(.024*y-.01*x);
-      const crease = x-172+sin(y*.017)*3+y*.064+phase*11;
+      const curl = u*(3.4+2.5*sin(y*.036)+.7*cos(y*.095)) +
+        v*(3.9+2.8*cos(x*.023)+.75*sin(x*.081));
+      const wave = sin(.017*x+.008*y)*cos(.024*y-.01*x);
+      const crease = x-172+sin(y*.017)*3+y*.064;
       const ridge = exp(-((crease/13)**2)) * exp(-y/186);
       const z = 1.3 + curl + .72*wave + 3.7*ridge + fold*.19 + 6*sin(Math.PI*fold/CORNER);
-      position.setXYZ(k, x-width/2 + u*sin(y*.057+phase)*.83,
-        height/2-y + v*(cos(x*.031+phase)*1.15 + .28*sin(x*.2)), z);
+      position.setXYZ(k, x-width/2 + u*sin(y*.057)*.83,
+        height/2-y + v*(cos(x*.031)*1.15 + .28*sin(x*.2)), z);
       const age = (u+v)*.069 + ridge*.042;
       // The underside curves away from the light. The crease catches a
       // narrow highlight and the loose tip shades the page just underneath.
@@ -96,7 +95,7 @@ export function manuscript(width, height) {
       const back = fold ? .46 + .58*(fold/CORNER) : 1-shade;
       color.setXYZ(k, back*(1-age*.46), back*(1-age), back*(1-age*1.85));
     }
-    position.needsUpdate = color.needsUpdate = uv.needsUpdate = true;
+    position.needsUpdate = color.needsUpdate = true;
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
   }

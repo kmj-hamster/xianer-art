@@ -55,7 +55,7 @@ function panelMask(front){
   }
   const projection=new T.Matrix4().makeScale(1/span,1/span,1);
   projection.setPosition(.5,.5-front.y/span,-front.z);
-  return {map:masks.get(root.name),projection:projection.multiply(local)};
+  return {map:masks.get(root.name),projection:projection.multiply(local),bezel:!!opening};
 }
 
 // One repeatable tile in object space, stored as data (no sRGB decoding).
@@ -167,15 +167,29 @@ const weather=`
 let shared;
 export function roomSurfaces(){
   const tile=shared??=stock(), strength={value:1};
+  const bezelShade={value:0};
   function age(material,kind,panel){
     material.defines={...material.defines,["ROOM_"+kind.toUpperCase()]:1};
     if(panel) material.defines.ROOM_PANEL=1;
+    if(panel?.bezel) material.defines.ROOM_BEZEL=1;
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{stock:{value:tile},wear:strength,surface:{value:new T.Vector4(...materials[kind])}});
       if(panel){
         shader.uniforms.panelMask={value:panel.map};
         shader.uniforms.toPanel={value:panel.projection};
         shader.vertexShader="uniform mat4 toPanel; varying vec3 panelPos;\n"+shader.vertexShader;
+      }
+      // Soft close-up fill follows the recessed lip. Keep wear low-contrast
+      // so the mould texture doesn't compete with the screen.
+      if(panel?.bezel){
+        shader.uniforms.bezelShade=bezelShade;
+        shader.fragmentShader="uniform float bezelShade;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+          vec3 plastic=mix(diffuse,diffuseColor.rgb,.38);
+          vec3 housing=plastic*vec3(.033,.021,.020)*(.6+.4*abs(axis.z));
+          housing+=.05*min(outgoingLight,vec3(.02));
+          outgoingLight=mix(outgoingLight,housing,bezelShade);
+          #include <opaque_fragment>
+        `);
       }
       shader.vertexShader="varying vec3 place,axis;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
         #include <begin_vertex>
@@ -208,7 +222,7 @@ export function roomSurfaces(){
     };
     return material;
   }
-  return {age,panelMask,strength,dispose(){
+  return {age,panelMask,strength,bezelShade,dispose(){
     tile.dispose();
     for(const map of masks.values()) map.dispose();
   }};

@@ -1,5 +1,4 @@
 import * as T from "three";
-import { lamp } from "../room/computer.js";
 import { buildDesk } from "../room/desk.js";
 import { weatherFor } from "../room/night.js";
 import { deskLook } from "../room/look.js";
@@ -40,7 +39,7 @@ export async function createStudio(canvas) {
   const scene = new T.Scene();
   const sky = weatherFor(0);
   const look = { ...deskLook, shades: 9, wear: 1.26 };
-  const desk = buildDesk(scene, sky, look);
+  const desk = buildDesk(scene, sky, look, { monitorLamp: true });
   const find = name => scene.getObjectByName(name);
   const monitor = find("CRT / 17 inch");
   const glass = find("Convex glass");
@@ -56,13 +55,7 @@ export async function createStudio(canvas) {
   desk.glow(new T.Color(0xff6045), .086);
   desk.setLamp(.66, true, 1);
   keyboard.scale.setScalar(.93);
-  // 键盘灯和机箱灯共用材质，单独降低键盘灯的亮度。
-  keyboard.traverse(part => {
-    if (part.material === lamp) {
-      part.material = lamp.clone();
-      part.material.color.multiplyScalar(.39);
-    }
-  });
+  find("Keyboard lamp").material.color.multiplyScalar(.39);
 
   const task = scene.children.find(o => o.isSpotLight);
   task.color.setHex(0xffc571);

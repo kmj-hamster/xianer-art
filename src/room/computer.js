@@ -51,9 +51,39 @@ function label(p,name,x,y,z,w,h,flat=false){
   }
   return plane(p,legends.get(name),x,y,z,w,h,flat)
 }
-// Indicator lamps on the tower and keyboard; dark while the power is out.
-export const lamp=new T.MeshBasicMaterial({color:0xff5924})
 export const LAMP_ON=0xff5924, LAMP_OFF=0x24140f
+// The tower can blink on its own while the rest of the computer is off.
+const indicator=()=>new T.MeshBasicMaterial({color:LAMP_ON})
+
+// Optional illuminated lens for capsule artwork only.
+function monitorIndicator(controls){
+  box(controls,black,12,0,.16,1.12,.57,.12,.05)
+  const lens=texture(96,36,c=>{
+    c.scale(1,.375)
+    const core=c.createRadialGradient(48,43,6,48,48,62)
+    core.addColorStop(0,"#fffafa")
+    core.addColorStop(.57,"#ffb689")
+    core.addColorStop(.83,"#cc6446")
+    core.addColorStop(1,"#752e26")
+    c.fillStyle=core
+    c.fillRect(0,0,96,96)
+    c.fillStyle="#fff6"
+    c.fillRect(12,12,70,6)
+  })
+  const led=box(controls,new T.MeshBasicMaterial({color:LAMP_ON,map:lens}),12,0,.24,.74,.28,.1,.035)
+  led.name="Power lamp"
+  const haze=texture(64,64,c=>{
+    const falloff=c.createRadialGradient(32,32,0,32,32,32)
+    falloff.addColorStop(0,"#ff552a")
+    falloff.addColorStop(.45,"#ff301955")
+    falloff.addColorStop(1,"#ff301900")
+    c.fillStyle=falloff
+    c.fillRect(0,0,64,64)
+  })
+  const glow=new T.MeshBasicMaterial({map:haze,transparent:true,opacity:.18,
+    blending:T.AdditiveBlending,depthWrite:false})
+  plane(led,glow,0,0,.055,2.1,1.3).name="Power lamp glow"
+}
 
 // The picture on the glass is the standby page, a still; the tube keeps it
 // alive: a faint flicker, a slow rolling refresh band, fine grain and the
@@ -68,10 +98,12 @@ function phosphor(screen){
   const cursor={value:new T.Vector4(...(screen.userData.cursor??[0,0,0,0]))}
   m.userData.time=time
   m.userData.power=power
+  // Standby lettering and the brief warm wash when the tube starts.
+  m.userData.startup={value:new T.Vector2(1,0)}
   m.userData.windowLight={value:0}
   m.userData.taskLight={value:0}
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{uTime:time,uCursor:cursor,uPower:power,uPrinting:printing,uWindowLight:m.userData.windowLight,uTaskLight:m.userData.taskLight})
+    Object.assign(shader.uniforms,{uTime:time,uCursor:cursor,uPower:power,uStartup:m.userData.startup,uPrinting:printing,uWindowLight:m.userData.windowLight,uTaskLight:m.userData.taskLight})
     // Refract the sightline through 4.5 mm of glass to the phosphor.
     // The mesh is unscaled. Transform the view ray back into tube space.
     const layers='varying vec2 vBeamUv, vGlance;\n'
@@ -85,6 +117,7 @@ function phosphor(screen){
     shader.fragmentShader=layers+shader.fragmentShader
       .replace('void main() {',`
         uniform float uTime, uPower, uWindowLight, uTaskLight;
+        uniform vec2 uStartup;
         uniform bool uPrinting;
         uniform vec4 uCursor;
         float crtHash(vec2 p){
@@ -107,6 +140,7 @@ function phosphor(screen){
         float coating=crtHash(cell)-.5;
         float grain=crtHash(cell+floor(uTime*12.)*vec2(17.,31.))-.5;
         float title=smoothstep(.46,.5,crtUv.y);
+        masks*=uStartup.x;
         float patches=sin(crtUv.x*47.+sin(crtUv.y*29.))*sin(crtUv.y*39.-crtUv.x*23.);
         float phosphorGain=1.+.24*coating+.05*grain+.055*patches;
         // Fade unresolved raster lines before they alias on the coarse
@@ -120,7 +154,7 @@ function phosphor(screen){
         float coverage=mix(masks.r,masks.r*masks.r,.72*subtitle);
         vec3 beam=vec3(.71,.127,.082)*coverage*scan*phosphorGain;
         beam+=(vec3(.087,.007,.003)*masks.g+vec3(.036,.0018,.001)*masks.b)*mix(.22,1.,title);
-        beam+=vec3(.9,.37,.28)*cursorLight;
+        beam+=vec3(.9,.37,.28)*cursorLight*uStartup.x;
         beam*=flicker*(1.+.07*band);
         float dark=1.-smoothstep(.012,.085,beam.r);
         vec2 lens=vMapUv-.5;
@@ -128,6 +162,7 @@ function phosphor(screen){
         float base=(.50+.50*scatter)*(1.+1.14*coating+.52*grain+.16*band);
         vec3 tube=vec3(.0093,.0012,.0012)*scatter*scatter+vec3(.0058,.0038,.0029)*base*dark;
         tube+=beam*(1.-.38*dot(lens,lens));
+        tube+=vec3(.42,.135,.078)*uStartup.y*(.34+.66*scatter)*scan*(1.+.12*coating);
         // Reflections ride the outer face as the viewer moves in.
         lens+=vGlance*vec2(.065,.11);
         float bow=lens.x+.29*lens.y*lens.y-.06*lens.y;
@@ -157,7 +192,7 @@ function phosphor(screen){
 export const APERTURE={width:40,height:22.5}
 const SCREEN_Y=1.3, GLASS_Z=16.57
 export const GLASS_DEPTH=.6
-export function workstation(root,screen){
+export function workstation(root,screen,{monitorLamp=false}={}){
   const {ivory,bisque,grey}=computerPlastic
   const g=group(root,'CRT / 17 inch',0,0,-16,0)
   contact(g,0,1,30,24)
@@ -222,8 +257,7 @@ export function workstation(root,screen){
   box(controls,bisque,0,0,.07,43.34,2.48,.14,.045,1)
   box(controls,rubber,16,0,.16,3.94,1.58,.12)
   box(controls,ivory,16,0,.36,3.58,1.25,.38,.08,1)
-  box(controls,black,12,0,.16,1.12,.57,.12)
-  box(controls,new T.MeshBasicMaterial({color:LAMP_ON}),12,0,.24,.74,.28,.1).name='Power lamp'
+  if(monitorLamp) monitorIndicator(controls)
   box(controls,dark,2.1,0,.17,8.22,1.14,.12)
   for(let i=0;i<5;i++)box(controls,grey,-1+i*1.55,0,.32,1.23,.81,.45,.05,1)
   for(let i=0;i<16;i++)box(controls,trim,-19+i*.54,0,.16,.13,1.16,.08)
@@ -260,7 +294,8 @@ export function workstation(root,screen){
   label(tower,"HDD",-3.6,17.5,22.05,1.35,.61)
   for(let i=0;i<2;i++){
     box(tower,dark,-5.6+i*2,16.7,22.05,1.38,.68,.18)
-    box(tower,i?trim:lamp,-5.6+i*2,16.7,22.18,.88,.29,.12)
+    const led=box(tower,i?trim:indicator(),-5.6+i*2,16.7,22.18,.88,.29,.12)
+    if(!i)led.name='Tower lamp'
   }
   box(tower,black,0,7.39,21.58,15.8,10.67,.13)
   const louvres=bisque.clone()
@@ -395,7 +430,10 @@ export function keyboard(root){
     // Filtered lamp shadows span several pixels of a neighbouring key.
     mesh(slope,mergeGeometries(parts),finish,0,0,0).receiveShadow=false
   }
-  for(let i=0;i<3;i++)box(slope,i?dark:lamp,16+i*1.8,1.12,-7,.91,.18,.35)
+  for(let i=0;i<3;i++){
+    const led=box(slope,i?dark:indicator(),16+i*1.8,1.12,-7,.91,.18,.35)
+    if(!i)led.name='Keyboard lamp'
+  }
   const pad=group(root,'Mouse pad',32,0,17.4,-.07)
   box(pad,rubber,0,.18,0,19,.35,22,.18)
   const m=group(pad,'Ball mouse',-.26,0,.3,-.11)

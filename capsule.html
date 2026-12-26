@@ -340,7 +340,7 @@ function mountCast(material,textOnly){
 
 // 红蓝版复用早期亮壳的灯位与窗格倒影。只改光和面板，沿用同一块玻璃上的排版。
 function studioRig(scene,blank){
-  const [panel]=workstation(new T.Group(),blank);
+  const [panel]=workstation(new T.Group(),blank,{monitorLamp:true});
   const shell=panel.root;
   shell.position.set(0,0,0);
   shell.rotation.set(0,0,0);
@@ -398,7 +398,7 @@ function studioRig(scene,blank){
 
 function nightRig(scene,blank,look){
   const sky=weatherFor(0);
-  const desk=buildDesk(scene,sky,look);
+  const desk=buildDesk(scene,sky,look,{monitorLamp:true});
   const glass=scene.getObjectByName("Convex glass");
   fitControls(glass.parent,glass);
   desk.power(true);

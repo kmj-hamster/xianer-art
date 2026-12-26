@@ -1,19 +1,18 @@
 import * as T from "three";
 import { yard } from "./yard.js";
 
-// The only pane in the fixed desk shot fits within the right third. The
-// camera push moves it off-screen to the right. Crop before building mips.
-export function winterPane(sky,frost,look) {
+// Crop the street to the right of the inner window edge before building mips.
+// In a wider frame that edge moves towards the centre of the canvas.
+export function winterPane(frost,look) {
   const outside=new T.Scene();
-  const updateSnow=yard(outside,sky);
+  const street=yard(outside);
   const lens=new T.PerspectiveCamera();
   const view=new T.WebGLRenderTarget(1,1,{
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   });
-  const light=sky.lamp*.8+sky.dawn*.64;
   const u={
-    street:{value:view.texture},ice:{value:frost},size:{value:new T.Vector2()},
-    daylight:{value:sky.dawn}, light:{value:light},
+    street:{value:view.texture},ice:{value:frost},size:{value:new T.Vector2()},crop:{value:0},
+    daylight:{value:0}, light:{value:0},
     mist:{value:1},softness:{value:1},refraction:{value:1},spill:{value:0},
   };
   const material=new T.ShaderMaterial({
@@ -36,12 +35,13 @@ export function winterPane(sky,frost,look) {
       varying float grazing;
       uniform sampler2D street,ice;
       uniform vec2 size;
+      uniform float crop;
       uniform float light,daylight,mist,softness,refraction,spill;
       void main(){
         // The room can be drawn on a coarser grid than the street. Keep
         // pane registration and the snow blur independent of that grid.
         vec2 uv=clip.xy/clip.w*.5+.5;
-        uv.x=uv.x*3.-2.;
+        uv.x=(uv.x-crop)/(1.-crop);
         vec4 iceFilm=texture2D(ice,pane);
         float condensation=clamp((iceFilm.g+.11*daylight)*mist,0.,1.);
         vec2 offset=(iceFilm.rb-.5)*refraction*(.22+condensation);
@@ -67,6 +67,11 @@ export function winterPane(sky,frost,look) {
   });
   return {
     material,
+    setWeather(sky){
+      street.setWeather(sky);
+      u.daylight.value=sky.dawn;
+      u.light.value=sky.lamp*.8+sky.dawn*.64;
+    },
     prepare(renderer,camera,red,time){
       u.spill.value=red;
       u.mist.value=look.mist;
@@ -74,10 +79,12 @@ export function winterPane(sky,frost,look) {
       u.refraction.value=look.refraction;
       const {width:w,height:h}=renderer.domElement;
       u.size.value.set(w,h);
-      view.setSize(Math.ceil(w/3),h);
-      updateSnow(time,view.width,view.height,look.pixelSize);
+      const left=Math.floor(w*(.5+Math.min(1,(16/9)/camera.aspect)/6));
+      u.crop.value=left/w;
+      view.setSize(w-left,h);
+      street.updateSnow(time,view.width,view.height,look.pixelSize,camera.aspect);
       lens.copy(camera);
-      lens.setViewOffset(w,h,2*w/3,0,w/3,h);
+      lens.setViewOffset(w,h,left,0,w-left,h);
       // Do not consume the one-shot shadow update for the indoor scene.
       const shadows=renderer.shadowMap, dirty=shadows.needsUpdate;
       shadows.needsUpdate=false;

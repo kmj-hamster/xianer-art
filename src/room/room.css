@@ -8,8 +8,9 @@
 }
 .night-frame {
   position: relative;
-  width: min(100vw,177.7778vh);
-  aspect-ratio: 16 / 9;
+  /* roomFrame 同步设定画布尺寸和两个机位的视野。 */
+  min-width: 0;
+  min-height: 0;
   opacity: 0;
   transition: opacity .24s ease;
 }
@@ -28,6 +29,80 @@
 }
 /* Phones use the compact full-window layout; the room is not shown behind it. */
 :root[data-compact][data-seat="screen"] .night-room { visibility: hidden; }
+
+/* 画面弯曲后露出的一圈荧光粉，位于画面背后、三维玻璃之上。
+   按 1712 × 963 设计坐标延伸到内唇，保留模型上的密封边和接触阴影。
+   不缩放 .screen，也不扩大它的输入范围。 */
+/* 跟随 .stage 一起淡入淡出，拉远镜头时不会提前露出黑边。 */
+:root[data-seat]:not([data-compact], [data-crt="off"]) :is(.crt-edge, .crt-sweep) {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  /* 覆盖到外壳倒角前，左右比画面多 19px，上下多 12px。 */
+  inset: calc(var(--screen-top) - 12px) 5px;
+  overflow: hidden;
+  border-radius: 24px;
+}
+/* 光带扫过余边，到玻璃与外壳接触的最后几像素才衰减。 */
+:root[data-seat]:not([data-compact], [data-crt="off"]) .crt-sweep {
+  --sweep-offset: 12px;
+  mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent),
+              linear-gradient(to bottom, transparent, black 9px, black calc(100% - 9px), transparent);
+  mask-composite: intersect;
+}
+.crt-edge {
+  z-index: -1;
+  background: radial-gradient(ellipse at center, #160a08 50%, #120807 70%, #0e0706);
+  /* 最强收缩在四角（横向约 21px），中央区域完全被画面覆盖。 */
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    44px 28px, 44px calc(100% - 28px), calc(100% - 44px) calc(100% - 28px),
+    calc(100% - 44px) 28px, 44px 28px);
+}
+/* 暗幕也铺到余边。以抬黑位为底，用与画面相同的点阵叠色，保留上层颗粒和暗角。 */
+.crt-edge-dim {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: rgb(10, 6, 5);
+  opacity: var(--rp, 0);
+}
+.crt-edge-dim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--edge-cover, var(--reveal-cover-bg));
+  mix-blend-mode: screen;
+  filter: brightness(calc(var(--game-brightness) * var(--visual-brightness, 1)));
+}
+.screen:has(.overlay, .read-block, .pause:not([hidden])) ~ .crt-edge .crt-edge-dim {
+  opacity: 1;
+  --edge-cover: var(--dim-cover-bg);
+}
+.screen:has(.reveal-dim.on) ~ .crt-edge .crt-edge-dim {
+  opacity: 1;
+  --edge-cover: var(--reveal-cover-bg);
+}
+.screen:has(.verify) ~ .crt-edge .crt-edge-dim {
+  opacity: 1;
+  --edge-cover: none;
+}
+.screen:has(> .power-cut, > .film.on.scene) ~ .crt-edge .crt-edge-dim { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .crt-edge { transition: opacity .26s ease; }
+}
+.crt-edge .scanlines { opacity: .75; }
+.crt-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 54;
+  border-radius: inherit;
+  box-shadow: inset 0 0 7px rgba(8, 2, 1, .28),
+              inset 0 0 2px rgba(2, 1, 1, .45);
+}
+/* 断电即灭，不等下一次亮度采样。自检开始后再跟着画面恢复。 */
+.stage:has(.power-cut.dark > .pc-boot:not(.on)) .crt-edge { visibility: hidden; }
+
 /* Outside the screen, a click goes back to the desk. */
 :root[data-seat="screen"][data-leave] :is(.stage, .night-room) { cursor: var(--cur-hand,pointer); }
 @media (prefers-reduced-motion: reduce) {
