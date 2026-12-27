@@ -17,7 +17,9 @@ content.innerHTML = `
       <a href="./capsule.html">&gt; CRT 胶囊图</a>
       <a href="./steam.html">&gt; Steam 宣传图</a>
       <a href="./store.html#upload">&gt; Steam 商店预览</a>
+      <a href="./avatar.html">&gt; 头像编辑</a>
       <a href="./cg.html">&gt; CG 联播</a>
+      <a href="./cg-convert.html">&gt; 图片转 CG 风格</a>
     </nav>
     <div class="home-note">左下角“质感台”：叠加试验中的画面效果（设置在 CG 联播页也生效）</div>
   </div>`;

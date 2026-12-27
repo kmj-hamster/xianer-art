@@ -4,6 +4,7 @@ import { weatherFor } from "../room/night.js";
 import { deskLook } from "../room/look.js";
 import { createPost } from "../room/post.js";
 import { drawSignal, loadArtwork, printTitle } from "./artwork.js";
+import { PRESETS } from "../steam/presets.js";
 
 // 坐标单位为厘米。相机、瞄准点随显示器后移，键盘仍以桌面为基准。
 // 标题中心按画面宽高计算，字号与行距分别相对画面宽度和主标题宽度。
@@ -25,11 +26,27 @@ export const layouts = {
   },
 };
 
+// 沿用宣传图清单，保留前三个尺寸原有的参数和存档键。
+for (const preset of PRESETS) {
+  if (layouts[preset.id]) continue;
+  const tall = preset.h > preset.w;
+  const square = preset.h === preset.w;
+  const base = preset.id === 'lib-header' ? layouts.header : layouts.main;
+  // 保持原有横向视野，竖幅需要更宽的纵向视角才能看到完整场景。
+  const fittedFov = Math.min(85, 2 * Math.atan(Math.tan(base.fov * Math.PI / 360) * (base.w / base.h) / (preset.w / preset.h)) * 180 / Math.PI);
+  layouts[preset.id] = {
+    ...base, label: preset.label, w: preset.w, h: preset.h,
+    ...(tall ? { fov: fittedFov, aimX: 12, titleX: .68, titleY: .23, width: .45 } : {}),
+    ...(square ? { fov: fittedFov, aimX: 13, titleX: .70, titleY: .29, width: .42 } : {}),
+  };
+}
+
 export function defaults(size) {
   return {
     ...layouts[size],
     keyX: -3.8, keyZ: 20.95, keyAngle: -.108,
-    light: 603, signal: 1, exposure: deskLook.exposure,
+    showTitle: size !== 'lib-hero', showKeyboard: true,
+    light: 603, lightHue: 0, signal: 1, exposure: deskLook.exposure,
     grain: .026, dither: .97, vignette: .52,
   };
 }
@@ -59,6 +76,8 @@ export async function createStudio(canvas) {
 
   const task = scene.children.find(o => o.isSpotLight);
   task.color.setHex(0xffc571);
+  const taskColor = task.color.clone();
+  const taskHsl = taskColor.getHSL({});
   task.angle = 1.01;
   task.penumbra = .83;
   task.position.set(-3, 25, 31.7);
@@ -78,22 +97,25 @@ export async function createStudio(canvas) {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const post = createPost(renderer, look);
-  let lastSignal;
+  let lastSignal, lastScreenImage;
 
   // 固定后处理时间。标题单独合成，排字时复用上次渲染的 3D 底图。
   return function render(settings, titleOnly = false) {
     const { w, h, x, y, z, aimX, aimY, fov, back, keyX, keyZ, keyAngle,
       light, signal, exposure, grain, dither, vignette } = settings;
     if (!titleOnly) {
-      if (signal !== lastSignal) {
-        drawSignal(glass.material.map, art.faces, signal);
+      if (signal !== lastSignal || settings.screenImage !== lastScreenImage) {
+        drawSignal(glass.material.map, art.faces, signal, settings.screenImage);
         lastSignal = signal;
+        lastScreenImage = settings.screenImage;
       }
       Object.assign(look, { pixelSize: w < 500 ? 2 : 4, exposure, grain, dither, vignette });
       task.intensity = light;
+      task.color.setHSL(((taskHsl.h + (settings.lightHue || 0) / 360) % 1 + 1) % 1, taskHsl.s, taskHsl.l);
       monitor.position.z = monitorZ - back;
       keyboard.position.set(keyX, 0, keyZ);
       keyboard.rotation.y = keyAngle;
+      keyboard.visible = settings.showKeyboard !== false;
       camera.fov = fov;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -101,9 +123,13 @@ export async function createStudio(canvas) {
       camera.lookAt(aimX, aimY, -back);
       camera.updateMatrixWorld();
 
-      if (renderer.domElement.width !== w * 2 || renderer.domElement.height !== h * 2) {
-        renderer.setSize(w * 2, h * 2, false);
-        post.resize(w * 2, h * 2);
+      // 大尺寸限制内部渲染分辨率，避免超过设备纹理上限；最终导出仍为指定尺寸。
+      const maxSize = Math.min(4096, renderer.capabilities.maxTextureSize, renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE));
+      const factor = Math.min(2, maxSize / Math.max(w, h));
+      const renderW = Math.max(1, Math.floor(w * factor)), renderH = Math.max(1, Math.floor(h * factor));
+      if (renderer.domElement.width !== renderW || renderer.domElement.height !== renderH) {
+        renderer.setSize(renderW, renderH, false);
+        post.resize(renderW, renderH);
       }
       scene.updateMatrixWorld(true);
       renderer.shadowMap.needsUpdate = true;

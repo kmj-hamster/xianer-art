@@ -15,13 +15,25 @@ export async function loadArtwork() {
 }
 
 // 更新显像管原有的三通道贴图。R 为线稿，G 和 B 为近、远两层散射。
-export function drawSignal(tube, faces, strength) {
+export function drawSignal(tube, faces, strength, screenImage = null) {
   const c = tube.image.getContext("2d");
   const { width: w, height: h } = tube.image;
   const page = makeCanvas(w, h);
   const g = page.getContext("2d");
   g.fillStyle = g.strokeStyle = "#fff";
   g.lineWidth = 6;
+  if (screenImage) {
+    const scale = Math.min(w / screenImage.width, h / screenImage.height);
+    const iw = screenImage.width * scale, ih = screenImage.height * scale;
+    g.drawImage(screenImage, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    const pixels = g.getImageData(0, 0, w, h);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const d = pixels.data;
+      d[i + 3] = d[i + 3] * ((d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255) * Math.min(1, strength);
+      d[i] = d[i + 1] = d[i + 2] = 255;
+    }
+    g.putImageData(pixels, 0, 0);
+  } else {
   faces.forEach((face, i) => {
     g.save();
     g.translate(342 + 514 * i, 411);
@@ -48,6 +60,7 @@ export function drawSignal(tube, faces, strength) {
   g.globalAlpha = Math.min(1, strength);
   g.fillRect(1031, 678, 6, 202);
   g.globalAlpha = 1;
+  }
   c.save();
   c.fillStyle = "#000";
   c.fillRect(0, 0, w, h);
@@ -123,9 +136,15 @@ export function printTitle(canvas, background, art, settings) {
     const p = pad.getContext("2d");
     draw(p, titleX * sw, y, size);
     p.globalCompositeOperation = "source-in";
+    let first = true;
     for (const [color, offset, blur, alpha, blend = "screen"] of layers) {
       p.fillStyle = color;
       p.fillRect(0, 0, sw, sh);
+      if (first && settings.fxEnabled && settings.fxGlow > 0) {
+        g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = .7;
+        g.filter = `blur(${settings.fxGlow * scale}px)`; g.drawImage(pad, 0, 0); g.restore();
+      }
+      first = false;
       g.save();
       g.globalCompositeOperation = blend;
       g.globalAlpha = alpha;
@@ -134,6 +153,7 @@ export function printTitle(canvas, background, art, settings) {
       g.restore();
     }
   }
+  if (settings.showTitle !== false) {
   line(art.title, titleY * sh, width * sw, red);
   line(art.subtitle, titleY * sh + width * sw * gap, width * sw * (small ? .76 : .713), ivory);
 
@@ -154,6 +174,7 @@ export function printTitle(canvas, background, art, settings) {
     }
   }
   g.putImageData(img, left, 0);
+  }
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");

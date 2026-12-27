@@ -88,12 +88,11 @@ export class Renderer {
     this.setMode("dither");
   }
 
-  // CG 默认按世界尺寸取样。宣传图可指定成图尺寸和点距，最右、最下的像素由画布裁切。
-  setMode(id, width = W, height = H, px = MODES[id].px) {
+  setMode(id, width = W, height = H, pixelSize = MODES[id].px) {
     this.modeId = id;
-    this.mode = { ...MODES[id], px };
-    this.cols = Math.ceil(width / px);
-    this.rows = Math.ceil(height / px);
+    const m = (this.mode = { ...MODES[id], px: pixelSize });
+    this.cols = Math.ceil(width / m.px);
+    this.rows = Math.ceil(height / m.px);
     this.src = makeCanvas(this.cols, this.rows);
     this.small = makeCanvas(this.cols, this.rows);
     this.img = this.small.getContext("2d").createImageData(this.cols, this.rows);
@@ -156,7 +155,7 @@ export class Renderer {
         const thr = BAYER[(y & 7) * 8 + (x & 7)];
         let col = bg;
         if (v > 0) {
-          const tone = COLORS[gray ? 3 : classify(R, G, B, BAYER[((y + 3) & 7) * 8 + ((x + 5) & 7)])];
+          const tone = COLORS[gray ? 3 : scene.tone ?? classify(R, G, B, BAYER[((y + 3) & 7) * 8 + ((x + 5) & 7)])];
           if (two) {
             if (v > thr) col = tone[hiL];
           } else if (v > 0.5) {

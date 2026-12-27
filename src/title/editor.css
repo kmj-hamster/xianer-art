@@ -1,6 +1,12 @@
 /* 主游戏封面按 1712 × 963 居中，画布在其中保持 1664 × 910。 */
 .stage { width: 1712px; height: 963px; --cur-arrow: default; --cur-hand: pointer; }
 .screen { inset: 0; }
+#overlay-area { position: absolute; left: 24px; top: 26.5px; width: 1664px; height: 910px; overflow: hidden; pointer-events: none; z-index: 80; }
+#overlay-box { position: absolute; pointer-events: auto; touch-action: none; cursor: move; border: 2px solid transparent; box-sizing: border-box; }
+#overlay-box img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; }
+#overlay-resize { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; background: #ff4a3d; border: 1px solid white; cursor: nwse-resize; opacity: 0; touch-action: none; }
+#overlay-box:hover, #overlay-box.moving { border-color: #ff7466; }
+#overlay-box:hover #overlay-resize, #overlay-box.moving #overlay-resize { opacity: 1; }
 .title-menu { line-height: 1.2; }
 #editor {
   position: fixed; z-index: 100; top: 14px; right: 14px;

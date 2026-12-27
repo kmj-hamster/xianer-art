@@ -31,6 +31,23 @@ export const STYLES = {
     },
   },
 
+  roundedMat: {
+    label: "圆角内窗实色外框",
+    draw(g, b, o) {
+      // 外框铺满画布，内窗留出圆角；只填充框，保留内窗里的原画。
+      const w = g.canvas.width, h = g.canvas.height;
+      const inset = Math.max(0, o.inset + o.lineW);
+      const iw = Math.max(0, w - inset * 2), ih = Math.max(0, h - inset * 2);
+      g.beginPath();
+      g.rect(0, 0, w, h);
+      if (iw > 0 && ih > 0) {
+        const radius = Math.min(iw / 2, ih / 2, Math.max(o.lineW * 2, Math.min(w, h) * .04));
+        g.roundRect(inset, inset, iw, ih, radius);
+      }
+      g.fill('evenodd');
+    },
+  },
+
   // 参考《死亡游戏调查报告》：外面一道粗线，里面隔一点再一道细线
   double: {
     label: "双线（外粗内细）",

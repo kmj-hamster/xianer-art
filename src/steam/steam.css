@@ -41,3 +41,49 @@ label.row:has(input[type="checkbox"]) { display: flex; margin-top: 8px; }
 /* 安全区参考线（不进导出图） */
 .safe { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); outline: 1px dashed #5ad1ff; pointer-events: none; }
 .safe::after { content: "安全区"; position: absolute; left: 4px; top: 2px; color: #5ad1ff; font-size: 12px; }
+.upload { display: inline-block; border: 1px solid #4a3a38; padding: 4px 8px; cursor: pointer; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hint { color: #a08884; font-size: 12px; }
+.stagebox.dragover { outline: 2px dashed #ff7466; outline-offset: -8px; }
+.title-box { position: absolute; border: 1px dashed #ff7466; box-sizing: border-box; cursor: move; touch-action: none; }
+.title-box[hidden] { display: none; }
+.title-box span { position: absolute; bottom: 100%; left: 0; background: #47201d; color: #fff; font-size: 11px; white-space: nowrap; }
+.title-box .resize-title { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; padding: 0; border: 1px solid white; background: #ff4a3d; cursor: nwse-resize; touch-action: none; }
+/* 操作区域始终可用；鼠标移动、拖动或键盘聚焦时显示辅助框。 */
+.title-box { border-color: transparent; }
+.title-box span, .title-box .resize-title { opacity: 0; }
+.title-box.is-active, .title-box.is-manipulating, .title-box:has(.resize-title:focus-visible) { border-color: #ff7466; }
+.title-box.is-active span, .title-box.is-active .resize-title,
+.title-box.is-manipulating span, .title-box.is-manipulating .resize-title,
+.title-box:has(.resize-title:focus-visible) span, .title-box .resize-title:focus-visible { opacity: 1; }
+.history-bar { display: flex; justify-content: center; gap: 8px; padding: 8px; }
+.history-bar button { background: #1b1717; color: #d8c8c4; border: 1px solid #4a3a38; padding: 5px 12px; font: inherit; cursor: pointer; }
+.history-bar button:hover:not(:disabled) { border-color: #ff7466; }
+.history-bar button:disabled { opacity: .4; cursor: default; }
+.section { margin-top: 14px; border-top: 1px solid #2e2524; padding-top: 7px; }
+.section > summary { cursor: pointer; color: #ff7466; font-weight: 600; margin-bottom: 6px; user-select: none; }
+.subsection { margin: 8px 0; padding-left: 8px; border-left: 1px solid #49312c; }
+.subsection > summary { cursor: pointer; color: #d3aaa0; user-select: none; }
+.frame canvas { touch-action: none; }
+.frame canvas.moving-image { cursor: grabbing; }
+.image-layer { margin: 8px 0; border: 1px solid #4a3a38; padding: 6px 8px; }
+.image-layer > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.image-layer > summary::before { content: '▸'; color: #a08884; }
+.image-layer[open] > summary::before { content: '▾'; }
+.layer-name { flex: 1; overflow-wrap: anywhere; }
+.side .eye { display: inline-flex; padding: 3px; align-items: center; color: #e7b2a9; }
+.side .remove-layer { margin-top: 6px; }
+.layer-grip { color: #b38b83; cursor: grab; font-size: 18px; line-height: 1; user-select: none; }
+.layer-grip:active { cursor: grabbing; }
+.image-layer.reordering { opacity: .45; }
+.mirror-row { display: flex; align-items: center; gap: 5px; margin: 8px 0; }
+.image-box { position: absolute; box-sizing: border-box; border: 1px dashed transparent; pointer-events: none; }
+.image-box[hidden] { display: none; }
+.image-box span { position: absolute; bottom: 100%; left: 0; background: #47201d; color: #fff; font-size: 11px; white-space: nowrap; opacity: 0; }
+.image-box .resize-image { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; padding: 0; border: 1px solid white; background: #ff4a3d; cursor: nwse-resize; touch-action: none; pointer-events: auto; opacity: 0; }
+.image-box.is-active, .image-box.is-manipulating, .image-box:has(.resize-image:focus-visible) { border-color: #ff7466; }
+.image-box.is-active span, .image-box.is-active .resize-image, .image-box.is-manipulating span, .image-box.is-manipulating .resize-image, .image-box:has(.resize-image:focus-visible) span, .image-box .resize-image:focus-visible { opacity: 1; }
+.slot-buttons { display: grid; gap: 6px; }
+.slot-row { display: flex; gap: 6px; }
+.slot-row [data-slot] { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.slot-buttons button.on { background: #ff4a3d; border-color: #ff4a3d; color: #120606; }

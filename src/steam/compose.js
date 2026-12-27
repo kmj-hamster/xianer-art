@@ -25,15 +25,35 @@ export const LAYOUT = {
   maxW: 0.78, // 主标题最宽占画面宽的比例
   subRatio: 0.26, // 副标题的放大倍数 / 主标题的放大倍数
   gap: 1.6, // 主副标题之间的空隙（主标题一个像素块的倍数）
+  offsetX: 0,
+  scale: 1,
   offsetY: 0, // 整组文字上下偏移（画面高的比例，正数往下）
+  titleX: 0, titleY: 0, titleScale: 1,
+  title2X: 0, title2Y: 0.2, title2Scale: 1,
+  subX: 0, subY: 0, subScale: 1,
   inset: 0.045, // 边框离画面边缘的距离（画面短边的比例）
 };
 
 export const DEFAULTS = {
   bg: "screen", // screen 屏幕底色 | paper 阅读面底色 | black 纯黑 | transparent 透明
   showText: true,
+  fxEnabled: true,
+  titleSeal: false,
+  title2Seal: false,
+  subSeal: false,
+  imageOpacity: 1,
+  imageScale: 1,
+  imageX: 0,
+  imageY: 0,
   title: "仙儿",
+  title2: "",
+  title2Direction: "horizontal",
+  title2Spacing: 1,
+  title2Fill: "solid",
+  title2Color: "red",
   subtitle: "Solstice '99",
+  titleDirection: "horizontal",
+  subDirection: "horizontal",
   titleSpacing: 1, // 主标题字间距（像素字的原始像素）
   subSpacing: 1,
   subFont: "pixel", // pixel 像素字放大（和主标题同一种字）| vt323 游戏里数字用的等宽字
@@ -66,8 +86,15 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export function resolve(settings, preset) {
   const s = { ...clone(DEFAULTS), ...clone(settings) };
   s.fx = { ...clone(DEFAULTS.fx), ...clone(settings.fx || {}) };
+  if (settings.fxEnabled === false) {
+    s.fx = { ...s.fx, brightness: 1, glow: 0,
+      ...Object.fromEntries(['bloom', 'lift', 'grain', 'scan', 'vignette', 'glare', 'warp', 'fringe'].map(key => [key, { ...s.fx[key], on: false }])) };
+  }
   s.layout = { ...LAYOUT, ...(preset.text || {}), ...((settings.layouts || {})[preset.id] || {}) };
-  Object.assign(s, preset.force || {});
+  if (settings.seal !== undefined) {
+    if (settings.titleSeal === undefined) s.titleSeal = settings.seal;
+    if (settings.subSeal === undefined) s.subSeal = settings.seal;
+  }
   return s;
 }
 
@@ -133,6 +160,22 @@ function glyphMask(text, font, spacing) {
   return out;
 }
 
+// 竖排按字符逐个直立排列，空格保留一个字格。
+function verticalMask(text, font, spacing, cellHeight) {
+  const chars = [...text];
+  const glyphs = chars.map((ch) => /\s/u.test(ch) ? null : glyphMask(ch, font, 0));
+  const width = Math.max(1, ...glyphs.map((g) => g ? g.width : 0));
+  const heights = glyphs.map((g) => Math.max(cellHeight, g ? g.height : 0));
+  const out = canvas(width, heights.reduce((sum, height) => sum + height, 0) + spacing * Math.max(0, chars.length - 1));
+  const g = out.getContext("2d");
+  let y = 0;
+  glyphs.forEach((glyph, i) => {
+    if (glyph) g.drawImage(glyph, Math.round((width - glyph.width) / 2), y + Math.round((heights[i] - glyph.height) / 2));
+    y += heights[i] + spacing;
+  });
+  return out;
+}
+
 // 空心：只留笔画的外沿一圈（上下左右有空的像素）
 function outlineOf(mask) {
   const out = canvas(mask.width + 2, mask.height + 2);
@@ -195,16 +238,25 @@ function paintGlyphs(mask, k, fill, color) {
 }
 
 // 主标题 + 副标题，整组在画面正中（offsetY 上下挪）
+export function titleBounds(w, h, s) {
+  return drawTitle(null, w, h, s);
+}
+
 function drawTitle(g, w, h, s) {
   const L = s.layout;
-  const mask = glyphMask(s.title, '12px "Fusion Pixel"', s.titleSpacing);
+  const mask = s.titleDirection === "vertical"
+    ? verticalMask(s.title, '12px "Fusion Pixel"', s.titleSpacing, 12)
+    : glyphMask(s.title, '12px "Fusion Pixel"', s.titleSpacing);
   const k = Math.max(1, Math.floor(Math.min((h * L.titleH) / 12, (w * L.maxW) / mask.width)));
-  const title = paintGlyphs(mask, k, s.titleFill, COLORS[s.titleColor]);
+  const title = paintGlyphs(mask, k, s.titleSeal ? "solid" : s.titleFill, COLORS[s.titleColor]);
 
   let sub = null;
   if (s.subtitle) {
     const k2 = Math.max(1, Math.round(k * L.subRatio));
-    if (s.subFont === "vt323") {
+    if (s.subDirection === "vertical") {
+      const font = s.subFont === "vt323" ? "16px VT323" : '12px "Fusion Pixel"';
+      sub = paintGlyphs(verticalMask(s.subtitle, font, s.subSpacing, s.subFont === "vt323" ? 16 : 12), k2, "solid", COLORS[s.subColor]);
+    } else if (s.subFont === "vt323") {
       const px = k2 * 16;
       const probe = canvas(4, 4).getContext("2d");
       probe.font = `${px}px VT323`;
@@ -224,18 +276,45 @@ function drawTitle(g, w, h, s) {
   const gap = sub ? Math.round(L.gap * k) : 0;
   const groupH = title.height + gap + (sub ? sub.height : 0);
   const top = Math.round((h - groupH) / 2 + L.offsetY * h);
-  const glow = (s.fx.glow * k) / 2;
-  const put = (img, x, y, color) => {
+  const result = {};
+  const drawPart = (name, img, originalY, enabled, color, dx, dy, partScale, pixelScale = k) => {
+    if (!img) return;
+    const pad = enabled ? Math.max(4, pixelScale * (name.startsWith("title") ? 2 : 1)) : 0;
+    // 继承原先的组合位置，再单独调整每一项。
+    const cx = w / 2 + L.offsetX * w + dx * w;
+    const cy = h / 2 + L.offsetY * h + (originalY + img.height / 2 - groupH / 2) * L.scale + dy * h;
+    const scale = L.scale * partScale;
+    const bounds = { x: cx - (img.width / 2 + pad) * scale, y: cy - (img.height / 2 + pad) * scale, width: (img.width + pad * 2) * scale, height: (img.height + pad * 2) * scale };
+    result[name] = bounds;
+    if (!g) return;
     g.save();
-    if (glow > 0) {
-      g.shadowColor = color;
-      g.shadowBlur = glow;
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+    if (enabled) {
+      const seal = canvas(img.width + pad * 2, img.height + pad * 2);
+      const sg = seal.getContext("2d");
+      sg.fillStyle = color;
+      sg.fillRect(0, 0, seal.width, seal.height);
+      sg.globalCompositeOperation = "destination-out";
+      sg.drawImage(img, pad, pad);
+      g.drawImage(seal, -seal.width / 2, -seal.height / 2);
+    } else {
+      if (s.fx.glow > 0) { g.shadowColor = color; g.shadowBlur = s.fx.glow * pixelScale / 2; }
+      g.drawImage(img, -img.width / 2, -img.height / 2);
     }
-    g.drawImage(img, x, y);
     g.restore();
   };
-  put(title, Math.round((w - title.width) / 2), top, COLORS[s.titleColor]);
-  if (sub) put(sub, Math.round((w - sub.width) / 2), top + title.height + gap, COLORS[s.subColor]);
+  if (s.title) drawPart("title", title, 0, s.titleSeal, COLORS[s.titleColor], L.titleX, L.titleY, L.titleScale);
+  if (s.title2) {
+    const mask2 = s.title2Direction === "vertical"
+      ? verticalMask(s.title2, '12px "Fusion Pixel"', s.title2Spacing, 12)
+      : glyphMask(s.title2, '12px "Fusion Pixel"', s.title2Spacing);
+    const k2 = Math.max(1, Math.floor(Math.min((h * L.titleH) / 12, (w * L.maxW) / mask2.width)));
+    const img2 = paintGlyphs(mask2, k2, s.title2Seal ? "solid" : s.title2Fill, COLORS[s.title2Color]);
+    drawPart("title2", img2, (groupH - img2.height) / 2, s.title2Seal, COLORS[s.title2Color], L.title2X, L.title2Y, L.title2Scale, k2);
+  }
+  if (sub) drawPart("sub", sub, title.height + gap, s.subSeal, COLORS[s.subColor], L.subX, L.subY, L.subScale);
+  return result;
 }
 
 // 留给设计师：在这里画别的内容（底色之后、边框和标题之前）。g 是 w×h 的画布，s 是当前设置（s.layout 是这一尺寸的版式）
@@ -263,19 +342,25 @@ function grain() {
 }
 
 // 双线性取样
-function sample(d, w, h, x, y, ch) {
-  if (x < 0 || y < 0 || x > w - 1 || y > h - 1) return ch === 3 ? 255 : 0;
+function sample(d, w, h, x, y, ch, transparent = false) {
+  if (x < 0 || y < 0 || x > w - 1 || y > h - 1) return ch === 3 && !transparent ? 255 : 0;
   const x0 = Math.floor(x), y0 = Math.floor(y);
   const x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
   const fx = x - x0, fy = y - y0;
-  const a = d[(y0 * w + x0) * 4 + ch], b = d[(y0 * w + x1) * 4 + ch];
-  const c = d[(y1 * w + x0) * 4 + ch], e = d[(y1 * w + x1) * 4 + ch];
+  const a0 = (y0 * w + x0) * 4, b0 = (y0 * w + x1) * 4;
+  const c0 = (y1 * w + x0) * 4, e0 = (y1 * w + x1) * 4;
+  let a = d[a0 + ch], b = d[b0 + ch], c = d[c0 + ch], e = d[e0 + ch];
+  if (transparent && ch !== 3) {
+    a *= d[a0 + 3] / 255; b *= d[b0 + 3] / 255; c *= d[c0 + 3] / 255; e *= d[e0 + 3] / 255;
+    const alpha = (d[a0 + 3] * (1 - fx) + d[b0 + 3] * fx) * (1 - fy) + (d[c0 + 3] * (1 - fx) + d[e0 + 3] * fx) * fy;
+    return alpha ? ((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy) * 255 / alpha : 0;
+  }
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy;
 }
 
 // 弧面玻璃（和游戏 crt-warp.js 同一公式：取样点 = 输出点 + n × 半宽 × k × r²）与色差（红往左、青往右错开）
 function pixelPass(g, w, h, fx, opaque) {
-  const warp = fx.warp.on && opaque ? fx.warp.k : 0;
+  const warp = fx.warp.on ? fx.warp.k : 0;
   const fr = fx.fringe.on ? fx.fringe : null;
   if (!warp && !fr) return;
   const src = g.getImageData(0, 0, w, h);
@@ -290,19 +375,19 @@ function pixelPass(g, w, h, fx, opaque) {
       const sx = i + nx * (w / 2) * warp * r2;
       const sy = j + ny * (h / 2) * warp * r2;
       const k = (j * w + i) * 4;
-      let r = sample(d, w, h, sx, sy, 0);
-      const gg = sample(d, w, h, sx, sy, 1);
-      let b = sample(d, w, h, sx, sy, 2);
-      const a = sample(d, w, h, sx, sy, 3);
+      let r = sample(d, w, h, sx, sy, 0, !opaque);
+      const gg = sample(d, w, h, sx, sy, 1, !opaque);
+      let b = sample(d, w, h, sx, sy, 2, !opaque);
+      const a = sample(d, w, h, sx, sy, 3, !opaque);
       if (fr) {
-        r += (sample(d, w, h, sx + fr.px, sy, 0) - r) * fr.a;
-        b += (sample(d, w, h, sx - fr.px, sy, 2) - b) * fr.a * 0.6;
+        r += (sample(d, w, h, sx + fr.px, sy, 0, !opaque) - r) * fr.a;
+        b += (sample(d, w, h, sx - fr.px, sy, 2, !opaque) - b) * fr.a * 0.6;
       }
       const outside = warp && (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1);
       o[k] = outside ? 0 : r;
       o[k + 1] = outside ? 0 : gg;
       o[k + 2] = outside ? 0 : b;
-      o[k + 3] = outside ? 255 : a;
+      o[k + 3] = outside ? (opaque ? 255 : 0) : a;
     }
   }
   g.putImageData(out, 0, 0);
@@ -314,10 +399,10 @@ function crt(g, w, h, s, opaque) {
   // CRT 层只叠在有画的地方：透明底（库 Logo）时用 source-atop，不给透明处上色
   const over = opaque ? "screen" : "source-atop";
   g.save();
-  if (fx.lift.on && opaque) {
-    g.globalCompositeOperation = "screen";
+  if (fx.lift.on) {
+    g.globalCompositeOperation = opaque ? "screen" : "source-atop";
     const v = fx.lift.v;
-    g.fillStyle = `rgb(${v}, ${Math.round(v * 0.6)}, ${Math.round(v * 0.5)})`;
+    g.fillStyle = opaque ? `rgb(${v}, ${Math.round(v * 0.6)}, ${Math.round(v * 0.5)})` : `rgba(255, 153, 128, ${v / 255})`;
     g.fillRect(0, 0, w, h);
   }
   if (fx.grain.on) {
@@ -345,9 +430,9 @@ function crt(g, w, h, s, opaque) {
     g.fillStyle = g.createPattern(line, "repeat");
     g.fillRect(0, 0, w, h);
   }
-  if (fx.vignette.on && opaque) {
+  if (fx.vignette.on) {
     // 椭圆暗角：中心到 55% 透明，到四角 a
-    g.globalCompositeOperation = "source-over";
+    g.globalCompositeOperation = opaque ? "source-over" : "source-atop";
     g.save();
     g.translate(w / 2, h / 2);
     g.scale((w / 2) * Math.SQRT2, (h / 2) * Math.SQRT2);
@@ -358,13 +443,13 @@ function crt(g, w, h, s, opaque) {
     g.fillRect(-1, -1, 2, 2);
     g.restore();
   }
-  if (fx.glare.on && opaque) {
+  if (fx.glare.on) {
     const cx = w * 0.28, cy = h * 0.22;
     const R = Math.hypot(w - cx, h - cy);
     const v = g.createRadialGradient(cx, cy, 0, cx, cy, R);
     v.addColorStop(0, `rgba(255,220,210,${fx.glare.a})`);
     v.addColorStop(0.42, "rgba(255,220,210,0)");
-    g.globalCompositeOperation = "screen";
+    g.globalCompositeOperation = opaque ? "screen" : "source-atop";
     g.fillStyle = v;
     g.fillRect(0, 0, w, h);
   }
@@ -373,7 +458,7 @@ function crt(g, w, h, s, opaque) {
 
 // ---------- 合成 ----------
 
-export function compose(settings, preset) {
+export function compose(settings, preset, backgroundImages = []) {
   const s = resolve(settings, preset);
   const { w, h } = preset;
   const opaque = s.bg !== "transparent";
@@ -384,10 +469,44 @@ export function compose(settings, preset) {
     g.fillStyle = BACKGROUNDS[s.bg] || BACKGROUNDS.screen;
     g.fillRect(0, 0, w, h);
   }
+  for (const layer of backgroundImages) {
+    if (!layer.visible) continue;
+    const backgroundImage = layer.image;
+    const factor = Math.max(w / backgroundImage.width, h / backgroundImage.height) * layer.scale;
+    const iw = backgroundImage.width * factor, ih = backgroundImage.height * factor;
+    const cx = w / 2 + layer.x * w, cy = h / 2 + layer.y * h;
+    if (layer.glowOn && (layer.glowStrength ?? 0.55) > 0) {
+      // 单独绘制当前图层的辉光，避免采样下方图片或文字。
+      const isolated = canvas(w, h);
+      const ig = isolated.getContext("2d");
+      ig.translate(cx, cy);
+      if (layer.mirror) ig.scale(-1, 1);
+      ig.drawImage(backgroundImage, -iw / 2, -ih / 2, iw, ih);
+      g.save();
+      g.globalCompositeOperation = "screen";
+      g.globalAlpha = layer.opacity * (layer.glowStrength ?? 0.55);
+      g.filter = `blur(${layer.glowRadius ?? 12}px)`;
+      g.drawImage(isolated, 0, 0);
+      g.restore();
+    }
+    g.save();
+    g.globalAlpha = layer.opacity;
+    g.translate(cx, cy);
+    if (layer.mirror) g.scale(-1, 1);
+    g.drawImage(backgroundImage, -iw / 2, -ih / 2, iw, ih);
+    g.restore();
+  }
   drawContent(g, w, h, s);
   drawBorder(g, w, h, { style: s.border, color: COLORS[s.borderColor], lineW: s.lineW * s.unit, gap: s.borderGap * s.unit, inset: Math.round(Math.min(w, h) * s.layout.inset), unit: s.unit });
-  if (s.showText && s.title) drawTitle(g, w, h, s);
+  if (s.showText && (s.title || s.title2 || s.subtitle)) drawTitle(g, w, h, s);
 
+  applyGameEffects(g, w, h, s, opaque);
+  return out;
+}
+
+// 可复用于其他工作台：调用前先把画面和边框画到同一个画布上。
+export function applyGameEffects(g, w, h, s, opaque = true) {
+  const out = g.canvas;
   // 泛光：缩小 4 倍、模糊、滤色叠回
   if (s.fx.bloom.on) {
     const small = canvas(Math.ceil(w / 4), Math.ceil(h / 4));
@@ -413,5 +532,4 @@ export function compose(settings, preset) {
 
   crt(g, w, h, s, opaque);
   pixelPass(g, w, h, s.fx, opaque);
-  return out;
 }

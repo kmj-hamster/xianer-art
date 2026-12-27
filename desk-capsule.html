@@ -7,32 +7,40 @@
   <link rel="stylesheet" href="./src/desk-capsule/style.css">
 </head>
 <body>
-  <header>
-    <a href="./index.html">← 工作台</a>
-    <h1>3D 桌面胶囊图</h1>
-    <a href="./store.html#upload" target="_blank" rel="noopener">商店预览 ↗</a>
-    <button id="save" disabled aria-keyshortcuts="S">导出 PNG <kbd>S</kbd></button>
-  </header>
   <main>
+    <aside>
+      <h1>仙儿 · 3D 桌面胶囊图</h1>
+      <a class="back" href="./index.html">← 回工作台</a>　<a class="back" href="./store.html#upload" target="_blank" rel="noopener">商店预览 ↗</a>
+      <details open class="sizes-section"><summary>尺寸</summary><nav id="sizes" aria-label="胶囊图尺寸"></nav></details>
+      <div class="tools"><h2>调整当前尺寸</h2><button id="reset" disabled>恢复默认</button></div>
+      <p id="status" role="status"></p>
+      <div class="scheme-tools"><label for="scheme">当前方案</label><select id="scheme" aria-label="当前方案"></select><button id="rename-scheme" type="button">改名</button><button id="copy-scheme" type="button">复制</button></div>
+      <label class="sync-scope" for="sync-scope">同步范围<select id="sync-scope"><option value="all">所有尺寸</option><option value="orientation">相同横竖构图（不含正方形）</option></select></label>
+      <button id="sync-sizes" type="button">同步当前方案到其他尺寸</button>
+      <p class="hint">同步到目标尺寸的当前方案，其他方案不变。</p>
+      <fieldset id="controls" disabled></fieldset>
+      <section id="image-tools" aria-disabled="true">
+        <details open><summary>屏幕图片</summary>
+          <label class="file-label">选择屏幕图片<input id="screen-file" type="file" accept="image/*"></label>
+          <div class="drop-zone" id="screen-drop">拖图片到这里替换屏幕内容</div>
+          <p id="screen-name"></p><button type="button" id="screen-remove">恢复原屏幕</button>
+        </details>
+        <details open><summary>画面图片</summary>
+          <label class="file-label">添加图片<input id="layer-file" type="file" accept="image/*" multiple></label>
+          <p class="image-hint">也可拖到画面。选择图片后拖动位置，右下角缩放。</p><div id="layer-list"></div>
+        </details>
+      </section>
+      <details open><summary>导出</summary><button id="save" disabled aria-keyshortcuts="S">导出当前 PNG</button></details>
+    </aside>
     <section class="preview" aria-label="成图预览">
-      <nav id="sizes" aria-label="胶囊图尺寸"></nav>
+      <div class="info"><b id="size-title">3D 桌面胶囊图</b><span id="file"></span><button id="zoom" aria-pressed="false">看原尺寸 1:1</button></div>
+      <div class="history-tools"><button id="undo" type="button" disabled title="撤回" aria-label="撤回">↶</button><button id="redo" type="button" disabled title="前进" aria-label="前进">↷</button></div>
       <div id="stage">
         <p id="loading" role="status">正在加载桌面与字体…</p>
-        <canvas id="print" hidden title="点击图片导出 PNG" aria-label="仙儿 · 冬至悬案"></canvas>
+        <div id="canvas-wrap"><canvas id="print" hidden aria-label="仙儿 · 冬至悬案"></canvas><div id="layer-box" hidden><button type="button" id="layer-resize" aria-label="缩放图片" title="拖动缩放图片"></button></div></div>
       </div>
-      <footer>
-        <span id="file"></span>
-        <button id="zoom" aria-pressed="false">原尺寸</button>
-      </footer>
+      <p id="size-note" class="size-note" hidden></p>
     </section>
-    <aside>
-      <div class="tools">
-        <h2>调整当前尺寸</h2>
-        <button id="reset" disabled>恢复默认</button>
-      </div>
-      <p id="status" role="status"></p>
-      <fieldset id="controls" disabled></fieldset>
-    </aside>
   </main>
   <script type="module" src="./src/desk-capsule/index.js"></script>
 </body>

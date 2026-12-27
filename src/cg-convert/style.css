@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0a0707; color: #d8c8c4; font: 13px/1.5 system-ui, sans-serif; }
+#app { height: 100%; display: grid; grid-template-columns: 310px minmax(0, 1fr); }
+.panel { padding: 18px; overflow-y: auto; background: #141010; border-right: 1px solid #2e2524; }
+h1 { font: 24px "Fusion Pixel", sans-serif; color: #ff7466; margin: 0; }
+a { color: #b69a95; text-decoration: none; }
+a:hover { color: #ff7466; }
+p { color: #a08884; }
+.panel label:not(.upload) { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 12px 0; }
+select, input[type="range"] { grid-column: 1 / -1; width: 100%; }
+select { background: #0d0a0a; color: #d8c8c4; border: 1px solid #4a3a38; padding: 6px; font: inherit; }
+input[type="range"] { accent-color: #c0483c; }
+output { color: #a08884; font-variant-numeric: tabular-nums; }
+.upload, button { display: inline-block; background: #241715; color: #e9d7d2; border: 1px solid #6d403a; padding: 7px 12px; cursor: pointer; font: inherit; }
+.upload:hover, button:hover:not(:disabled) { border-color: #ff7466; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+button:disabled { opacity: .4; cursor: default; }
+.actions { display: flex; gap: 8px; margin-top: 18px; }
+.hint { font-size: 12px; overflow-wrap: anywhere; }
+main { min-width: 0; display: flex; flex-direction: column; }
+.heading { padding: 14px 20px; border-bottom: 1px solid #2e2524; display: flex; gap: 16px; align-items: baseline; }
+.heading b { color: #ff7466; font-size: 15px; }
+.heading span { color: #a08884; }
+.stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.stage.dragging { outline: 2px dashed #ff7466; outline-offset: -8px; }
+.canvas-wrap { position: relative; width: min(100%, calc((100vh - 150px) * 1.82857)); background: #0c0404; box-shadow: 0 0 0 1px #4a302d; }
+canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#empty { position: absolute; inset: 0; display: grid; place-items: center; color: #a08884; pointer-events: none; }
+#empty[hidden] { display: none; }
+@media (max-width: 700px) { #app { height: auto; min-height: 100%; display: flex; flex-direction: column; } .panel { max-height: 55vh; } main { min-height: 40vh; } .canvas-wrap { width: 100%; } }

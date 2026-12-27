@@ -11,9 +11,12 @@
       <div class="crt-layer vignette"></div>
       <div class="crt-layer glare"></div>
     </div>
+    <div id="overlay-area"><div id="overlay-box" hidden><img id="overlay-image" draggable="false"><button id="overlay-resize" aria-label="缩放图片"></button></div></div>
   </main>
   <aside id="editor" aria-label="黑底封面控制台">
     <header>雪夜封面 <button id="hide">H 隐藏 / 显示</button></header>
+    <fieldset><legend>方案</legend><label>当前方案<select id="scheme"></select></label><div class="row"><button id="copy-scheme">复制当前方案</button><button id="rename-scheme">改名</button></div><small id="scheme-status" role="status">修改自动保存到当前浏览器。</small></fieldset>
+    <fieldset><legend>顶层图片</legend><div class="row"><button id="overlay-choose">添加图片</button><button id="overlay-remove">删除图片</button><input id="overlay-file" type="file" accept="image/*" hidden></div><small>拖动图片移动，拖动右下角缩放；图片不受画面滤镜影响。</small></fieldset>
     <fieldset>
       <legend>字标</legend>
       <label>主标题<input id="title" maxlength="12" autocomplete="off"></label>
@@ -35,7 +38,7 @@
         <option value="web">网页版</option>
         <option value="none">隐藏菜单</option>
       </select></label>
-      <label><input type="checkbox" id="saved">模拟已有存档</label>
+      <label><input type="checkbox" id="saved" checked>模拟已有存档</label>
     </fieldset>
     <footer><button id="reset">还原默认</button><button id="save">导出画布 PNG</button></footer>
     <small>导出雪景与标题，不含菜单和玻璃特效。<br>编辑文字后按 Esc 退出输入，再按 H 隐藏。</small>
