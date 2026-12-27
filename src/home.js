@@ -20,6 +20,7 @@ content.innerHTML = `
       <a href="./avatar.html">&gt; 头像编辑</a>
       <a href="./cg.html">&gt; CG 联播</a>
       <a href="./cg-convert.html">&gt; 图片转 CG 风格</a>
+      <a href="./backup.html">&gt; 方案与图片备份</a>
     </nav>
     <div class="home-note">左下角“质感台”：叠加试验中的画面效果（设置在 CG 联播页也生效）</div>
   </div>`;
