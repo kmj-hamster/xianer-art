@@ -4,7 +4,10 @@ import { COLORS, BACKGROUNDS } from '../steam/compose.js';
 import { silhouetteFromAlpha } from './silhouette.js';
 
 const files = import.meta.glob('../../设计师素材/头像/1088px/*.png', { eager: true, query: '?url', import: 'default' });
-const portraits = Object.entries(files).map(([path, url]) => ({ name: path.split('/').pop().replace(/\.png$/, '').replace(/^\d+-/, ''), url })).sort((a,b) => a.name.localeCompare(b.name, 'zh-CN'));
+const gameFiles = import.meta.glob('../../设计师素材/头像/游戏实装黑底1088px/*.png', { eager: true, query: '?url', import: 'default' });
+const portraitName = path => path.split('/').pop().replace(/\.png$/, '').replace(/^\d+-/, '');
+const portraits = [...Object.entries(files).map(([path, url]) => ({ name: portraitName(path), url, blackBackground: false })),
+  ...Object.entries(gameFiles).map(([path, url]) => ({ name: `${portraitName(path)}（游戏黑底）`, url, blackBackground: true }))].sort((a,b) => a.name.localeCompare(b.name, 'zh-CN'));
 const palette = { ...COLORS, ...BACKGROUNDS, black: '#000000' };
 const colorNames = { red: '红', 'red-hot': '亮红', 'red-dim': '暗红', 'red-dim-ui': '界面红', 'red-low': '深红', 'red-faint': '微红', body: '暖米色', lamp: '琥珀', white: '暖白', screen: '屏幕底色', paper: '阅读底色', black: '黑' };
 const colorOptions = Object.entries(palette).map(([key, value]) => `<option value="${key}">${colorNames[key] || key} · ${value}</option>`).join('');
@@ -33,7 +36,7 @@ app.innerHTML = `
     <details open><summary>角色背景</summary>
       <label><span>填充方式</span><select data-k="background"><option value="none">透明</option><option value="solid">色块</option><option value="dashed">虚线</option><option value="stripes">斜线</option></select></label>
       <label><span>背景范围</span><select data-k="backgroundScope"><option value="all">全部</option><option value="inside">仅人物区域</option><option value="outside">去除人物区域</option></select></label>
-      <p class="hint">人物区域根据线稿外轮廓自动识别。</p>
+      <p class="hint" data-portrait-hint>人物区域根据线稿外轮廓自动识别。</p>
       <label><span>背景颜色</span><select data-k="backgroundColor">${colorOptions}</select></label>
       <label><span>背景不透明度</span><input type="range" data-k="backgroundOpacity" min="0" max="1" step="0.01"><output></output></label>
       <label><span>虚线大小</span><input type="range" data-k="dashSize" min="3" max="40" step="1"><output></output></label>
@@ -68,9 +71,10 @@ function createSilhouette(source) {
 }
 async function loadPortrait() {
   const p = portraits.find(p => p.name === settings.portrait); if (!p) { image = null; render(); return; }
+  $('[data-portrait-hint]').textContent = p.blackBackground ? '游戏黑底头像保留原图，不进行人物抠图；原图覆盖的范围内背景填充不可见。' : '人物区域根据线稿外轮廓自动识别。';
   const id = ++requestId, next = new Image(), button = $('[data-action="download"]');
   button.disabled = true; image = silhouette = null; render(); next.src = p.url;
-  try { await next.decode(); if (id === requestId) { image = next; silhouette = createSilhouette(next); button.disabled = false; render(); } }
+  try { await next.decode(); if (id === requestId) { image = next; silhouette = p.blackBackground ? null : createSilhouette(next); button.disabled = false; render(); } }
   catch (error) { if (id === requestId) { image = null; $('.hint').textContent = '头像加载失败，请重新选择角色。'; render(); } console.error('头像加载失败', error); }
 }
 function sync() {
